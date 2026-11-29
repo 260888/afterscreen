@@ -16,39 +16,39 @@ struct CursorPollRate {
     }
 }
 
-/// Three back-and-forth motions, measured on the screen in millimeters.
+/// Three back-and-forth motions in any orientation, measured in millimeters.
 struct ScreenShake {
     private let minimumStroke: CGFloat = 30
-    private var origin: CGPoint?
-    private var extremeX: CGFloat = 0
-    private var direction: CGFloat = 0
+    private var turningPoint: CGPoint?
+    private var farthest: CGPoint = .zero
     private var completed = 0
 
-    mutating func observe(_ p: CGPoint, dragging: Bool) -> Bool {
-        guard !dragging, let origin = origin, abs(p.y - origin.y) <= 25 else {
+    mutating func observe(_ point: CGPoint, dragging: Bool) -> Bool {
+        guard !dragging, let turningPoint = turningPoint else {
             self = ScreenShake()
-            origin = p
-            extremeX = p.x
+            self.turningPoint = point
+            farthest = point
             return false
         }
-
-        let dx = p.x - extremeX
-        if direction == 0 {
-            guard abs(dx) >= minimumStroke else { return false }
-            direction = dx > 0 ? 1 : -1
-        } else if dx * direction < 0 {
-            guard abs(dx) >= minimumStroke else { return false }
+        let dx = farthest.x - turningPoint.x
+        let dy = farthest.y - turningPoint.y
+        let extent = hypot(dx, dy)
+        let backX = point.x - farthest.x
+        let backY = point.y - farthest.y
+        if extent >= minimumStroke, hypot(backX, backY) >= minimumStroke,
+           dx * backX + dy * backY < 0 {
+            self.turningPoint = farthest
+            farthest = point
             completed += 1
-            self.origin = CGPoint(x: extremeX, y: p.y)
-            direction *= -1
+            guard completed == 5 else { return false }
+            self = ScreenShake()
+            return true
         }
 
-        extremeX = p.x
-        guard completed == 5, let origin = self.origin, abs(p.x - origin.x) >= minimumStroke else {
-            return false
+        if hypot(point.x - turningPoint.x, point.y - turningPoint.y) > extent {
+            farthest = point
         }
-        self = ScreenShake()
-        return true
+        return false
     }
 }
 
