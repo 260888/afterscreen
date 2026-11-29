@@ -1,17 +1,37 @@
 # Afterscreen
 
 
-## 中文改版
+## Afterscreen 中文社区版
 
-这是 [lakystars/afterscreen](https://github.com/lakystars/afterscreen) 的社区改版，保留上游历史、贡献者署名及 [MIT 许可证](LICENSE)。
+把旧 iMac 当作 Apple Silicon Mac 的扩展屏。**社区改版维护者 [260888](https://github.com/260888)**。项目基于 [lakystars/afterscreen](https://github.com/lakystars/afterscreen)，保留上游贡献者署名和 [MIT 许可证](LICENSE)。
 
-- 两端新增简体中文，保留英语和韩语。
-- 发送端新增自动、高帧率和低延迟模式。Wi‑Fi 低延迟模式在重新连接时将动态视频层限制在 1080p，桌面仍可使用面板原生分辨率。
-- 实时监控注明当前链路、采集／发送／显示帧率和 TCP 往返延迟。
-- 扩展模式下，沿水平方向左右来回晃鼠标两次可切换指针所在屏幕。拖拽时不触发。
-- 可启用「在扩展屏打开应用」。此功能需要发送端的辅助功能权限，并依赖应用激活事件及应用窗口允许移动。
+### 下载与安装
 
-**构建**：在 Apple Silicon Mac 上使用兼容的 Xcode 工具链运行 `zsh scripts/package_apps.sh`。脚本会打包发送端和接收端，并检查接收端的 Intel 架构及 macOS 10.15 部署目标。实测构建通过，接收端的 Intel 切片通过 Rosetta 启动检查。各机型上的 Wi‑Fi 帧率和延迟取决于实际设备和网络。
+前往 [GitHub Releases](https://github.com/260888/afterscreen/releases)，在版本下方的 **Assets** 选对应的安装包。
+
+| 安装到 | 下载文件 | 系统要求 |
+| --- | --- | --- |
+| Apple Silicon MacBook 等发送设备 | `Afterscreen-MacBook-Pro-Sender.zip` | macOS 14 或更新版本 |
+| 作为屏幕的 Intel iMac | `Afterscreen-Catalina-iMac-Receiver.zip` | macOS 10.15 Catalina 或更新版本 |
+
+1. 分别解压，把 App 拖进各自电脑的「应用程序」。
+2. 先打开 iMac 接收端，再打开 MacBook 发送端并允许录屏及本地网络访问。两端可加入同一个 Wi-Fi，也可以使用支持的有线连接。
+3. 在 MacBook 上点击菜单栏的 Afterscreen 图标，选择 iMac 并点「连接」。首次配对时，输入 iMac 显示的六位配对码。
+4. 在「设置 → 语言」选择「简体中文」。在接收端按 **⌥⌘I** 可显示实时监控，按两次 **Esc** 回到 iMac 自己的桌面。
+
+安装包使用临时签名。首次打开若被 macOS 拦下，可在系统设置中对该 App 选择「仍要打开」；Catalina 可按住 Control 点按 App，再选「打开」。更新后 macOS 可能要求重新授权录屏。
+
+### 改版功能
+
+- 两端新增简体中文，保留英语与韩语。发送端设置页和接收端菜单都显示改版署名。
+- 自动、高帧率和低延迟模式。Wi-Fi 低延迟模式在重新连接时把动态视频层限制在 1080p，桌面仍可使用面板原生分辨率。
+- 实时监控当前链路、采集／发送／显示帧率，以及 TCP 往返延迟。TCP 往返延迟是网络读数，完整的鼠标到画面延迟还包括采集、编码、解码和上屏。
+- 在扩展模式下，水平左右晃鼠标两次可切换指针所在的屏幕，拖拽时不触发。
+- 可启用「在扩展屏打开应用」。此功能需要 MacBook 的辅助功能权限，并依赖应用激活事件及应用窗口允许移动。
+
+### 从源码构建
+
+在 Apple Silicon Mac 上使用带 Intel Swift 兼容库的 Xcode 工具链，运行 `zsh scripts/package_apps.sh`。接收端的 Intel 切片已通过 Rosetta 启动检查。实际串流帧率和延迟取决于设备和网络。
 
 The documentation below describes upstream Afterscreen.
 

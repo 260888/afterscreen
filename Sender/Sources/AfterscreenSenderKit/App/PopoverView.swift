@@ -372,6 +372,9 @@ private struct SettingsPage: View {
                 .labelsHidden()
                 .fixedSize()
             }
+            Text(L10n.t("Community edition by 260888", "커뮤니티판 제작: 260888"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         .onAppear { paired = model.pairedReceivers }
     }

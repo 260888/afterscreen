@@ -366,6 +366,7 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             menu.addItem(item)
         }
         info("Afterscreen — \(stateLine())")
+        info(L10n.t("Community edition by 260888", "커뮤니티판 제작: 260888"))
         menu.addItem(.separator())
         let display = target()
         let hardware = welcome(for: display)
