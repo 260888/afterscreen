@@ -18,7 +18,7 @@ struct CursorPollRate {
 
 /// Three back-and-forth motions, measured on the screen in millimeters.
 struct ScreenShake {
-    private let validStroke: ClosedRange<CGFloat> = 20...50
+    private let minimumStroke: CGFloat = 30
     private var origin: CGPoint?
     private var extremeX: CGFloat = 0
     private var direction: CGFloat = 0
@@ -34,17 +34,17 @@ struct ScreenShake {
 
         let dx = p.x - extremeX
         if direction == 0 {
-            guard abs(dx) >= validStroke.lowerBound else { return false }
+            guard abs(dx) >= minimumStroke else { return false }
             direction = dx > 0 ? 1 : -1
         } else if dx * direction < 0 {
-            guard abs(dx) >= validStroke.lowerBound else { return false }
-            completed = validStroke.contains(abs(extremeX - origin.x)) ? completed + 1 : 0
+            guard abs(dx) >= minimumStroke else { return false }
+            completed += 1
             self.origin = CGPoint(x: extremeX, y: p.y)
             direction *= -1
         }
 
         extremeX = p.x
-        guard completed == 5, let origin = self.origin, validStroke.contains(abs(p.x - origin.x)) else {
+        guard completed == 5, let origin = self.origin, abs(p.x - origin.x) >= minimumStroke else {
             return false
         }
         self = ScreenShake()
