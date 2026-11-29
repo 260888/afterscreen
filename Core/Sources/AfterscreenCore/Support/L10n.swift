@@ -3,7 +3,7 @@ import Foundation
 /// UI language: follows the system, or a fixed choice
 /// System: first preferred language offered, else English
 public enum Language: String, CaseIterable {
-    case system, english, korean
+    case system, english, korean, simplifiedChinese
 }
 
 /// UI text: `t` takes both languages, `s` reads the tables
@@ -21,11 +21,29 @@ public enum L10n {
     }
 
     public static func t(_ english: String, _ korean: String) -> String {
-        shownCode == "ko" ? korean : english
+        switch shownCode {
+        case "zh-Hans": return lookup(english)
+        case "ko": return korean
+        default: return english
+        }
+    }
+
+    public static func tf(_ key: String, _ values: [String], _ english: String, _ korean: String) -> String {
+        switch shownCode {
+        case "zh-Hans":
+            let translated = lookup(key)
+            return translated == key ? english : String(format: translated, arguments: values.map { $0 as CVarArg })
+        case "ko": return korean
+        default: return english
+        }
     }
 
     /// The language text shows in; system resolved
-    public static var shown: Language { shownCode == "ko" ? .korean : .english }
+    public static var shown: Language { switch shownCode {
+        case "zh-Hans": return .simplifiedChinese
+        case "ko": return .korean
+        default: return .english
+        } }
 
     /// Table code text shows in
     static var shownCode: String {
@@ -72,6 +90,7 @@ public enum L10n {
     /// en always offered, else en-US users would get ko
     static func code(for language: Language, available: [String], preferred: [String] = Locale.preferredLanguages) -> String {
         switch language {
+        case .simplifiedChinese: return "zh-Hans"
         case .english: return "en"
         case .korean: return "ko"
         case .system:
@@ -107,7 +126,8 @@ public enum L10n {
     /// Picker label for each choice, in its own language
     public static func name(_ language: Language) -> String {
         switch language {
-        case .system: return t("System", "시스템 설정")
+        case .system: return shown == .simplifiedChinese ? "跟随系统" : t("System", "시스템 설정")
+        case .simplifiedChinese: return "简体中文"
         case .english: return "English"
         case .korean: return "한국어"
         }

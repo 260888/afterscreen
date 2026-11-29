@@ -701,8 +701,8 @@ final class StreamRenderer {
     /// black, luma scale, chroma mid, chroma scale
     /// 10-bit codes sit in the high bits of 16
     static func videoRange(tenBit: Bool) -> SIMD4<Float> {
-        tenBit ? SIMD4(Float(64 << 6) / 65535, 65535 / Float(876 << 6), Float(512 << 6) / 65535, 65535 / Float(896 << 6))
-            : SIMD4(16 / 255, 255 / 219, 128 / 255, 255 / 224)
+        tenBit ? SIMD4<Float>(Float(64 << 6) / 65535, 65535 / Float(876 << 6), Float(512 << 6) / 65535, 65535 / Float(896 << 6))
+            : SIMD4<Float>(16 / 255, 255 / 219, 128 / 255, 255 / 224)
     }
 
     /// Draws the tile picture plus masked video; commits `cb`
@@ -968,7 +968,11 @@ final class StreamRenderer {
         lastDraw = CACurrentMediaTime()
         statsLock.unlock()
         let counter = displayed
-        cb.addCompletedHandler { _ in counter.tick() }
+        if #available(macOS 10.15.4, *) {
+            drawable.addPresentedHandler { _ in counter.tick() }
+        } else {
+            cb.addCompletedHandler { _ in counter.tick() }
+        }
         cb.commit()
     }
 }

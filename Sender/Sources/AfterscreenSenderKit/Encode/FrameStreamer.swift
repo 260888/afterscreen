@@ -99,7 +99,35 @@ final class FrameStreamer {
     /// Measured link; sizes the socket's unsent limit
     private var linkGbps: Double?
 
-    init(config: StreamConfig, capacityGbps: Double?, connection: Connection) throws {
+    private var mode: TransmissionMode
+    private var configuredFPS: Double
+    // Protected by lock; only the low-latency mode coalesces before the encoder queue.
+    private var coalesceCaptures: Bool
+    private var incoming: CapturedFrame?
+
+    func setTransmissionMode(_ mode: TransmissionMode) {
+        queue.async { [self] in
+            self.mode = mode
+            lock.lock()
+            coalesceCaptures = mode == .lowLatency
+            lock.unlock()
+            applyMode()
+            pump()
+        }
+    }
+
+    private func applyMode() {
+        let fps = mode == .automatic ? configuredFPS : min(configuredFPS, 60)
+        gate.interval = 1 / fps - 0.002
+        let regularLimit = PathPolicy.unsentLimit(capacityGbps: linkGbps)
+        connection.limitUnsent(mode == .lowLatency ? min(regularLimit ?? 256 << 10, 256 << 10) : regularLimit)
+        rate?.mode = mode
+    }
+
+    init(config: StreamConfig, capacityGbps: Double?, connection: Connection, mode: TransmissionMode = .automatic) throws {
+        self.mode = mode
+        coalesceCaptures = mode == .lowLatency
+        configuredFPS = config.frameRate
         self.connection = connection
         compression = CompressionPolicy(capacityGbps: capacityGbps, fps: config.frameRate)
         gate = FrameGate(interval: 1 / config.frameRate - 0.002)
@@ -122,9 +150,7 @@ final class FrameStreamer {
         guard let tile = tile else { return }
         let geometry = tile.encoder.geometry, fps = config.frameRate
         linkGbps = capacityGbps
-        connection.limitUnsent(PathPolicy.unsentLimit(capacityGbps: capacityGbps))
-        // A resume off Thunderbolt drops 120 fps
-        if abs(gate.interval - (1 / fps - 0.002)) > 1e-6 { gate = FrameGate(interval: 1 / fps - 0.002) }
+        configuredFPS = fps
         compression = CompressionPolicy(capacityGbps: capacityGbps, fps: fps)
         tile.encoder.bc7MotionLimit = PathPolicy.bc7MotionTiles(capacityGbps: capacityGbps, tileBytes: geometry.tileBytes, fps: fps)
         // Waits end here: the replaced encoder's outputs are dropped
@@ -149,6 +175,7 @@ final class FrameStreamer {
             rate = RateControl(start: layer.bitrate, fps: fps)
             rates = (layer.bitrate, layer.bitrate)
         }
+        applyMode()
         lock.lock()
         bitrates = rates
         lock.unlock()
@@ -244,17 +271,41 @@ final class FrameStreamer {
 
     /// Any queue
     func offer(_ frame: CapturedFrame) {
-        queue.async { [self] in
-            var frame = frame
-            offeredFrames += 1
-            if let unsent = gate.pending { frame.dirty = CapturedFrame.merge(unsent.dirty, into: frame.dirty) }
-            // Replaced while the gate was open: a frame lost
-            // Replaced while it paces: a capture above the stream's rate
-            // Neither is congestion; `pump` reads the socket for that
-            let open = gate.delay(now: ProcessInfo.processInfo.systemUptime) == 0
-            if gate.offer(frame), open { drops.tick() }
-            pump()
+        lock.lock()
+        if coalesceCaptures {
+            var latest = frame
+            if let previous = incoming {
+                latest.dirty = CapturedFrame.merge(previous.dirty, into: latest.dirty)
+                incoming = latest
+                lock.unlock()
+                drops.tick()
+                return
+            }
+            incoming = latest
+            queue.async { [self] in
+                lock.lock()
+                let frame = incoming
+                incoming = nil
+                lock.unlock()
+                if let frame = frame { accept(frame) }
+            }
+            lock.unlock()
+        } else {
+            lock.unlock()
+            queue.async { [self] in accept(frame) }
         }
+    }
+
+    private func accept(_ frame: CapturedFrame) {
+        var frame = frame
+        offeredFrames += 1
+        if let unsent = gate.pending { frame.dirty = CapturedFrame.merge(unsent.dirty, into: frame.dirty) }
+        // Replaced while the gate was open: a frame lost
+        // Replaced while it paces: a capture above the stream's rate
+        // Neither is congestion; `pump` reads the socket for that
+        let open = gate.delay(now: ProcessInfo.processInfo.systemUptime) == 0
+        if gate.offer(frame), open { drops.tick() }
+        pump()
     }
 
     func requestKeyframe() {
@@ -361,8 +412,9 @@ final class FrameStreamer {
     private func pump() {
         guard !connection.isClosed, gate.pending != nil, sending else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        if connection.queuedFrames >= 2 { queueWasFull = true }
-        guard inFlight < 2 else { return }
+        let limit = mode == .lowLatency ? 1 : 2
+        if connection.queuedFrames >= limit { queueWasFull = true }
+        guard inFlight < limit else { return }
         if let frame = gate.take(now: now, busy: false) {
             process(frame)
         } else {

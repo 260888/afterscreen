@@ -3,6 +3,8 @@ import Combine
 import AfterscreenCore
 import SwiftUI
 
+private typealias PackagedState<Value> = SwiftUI.State<Value>
+
 /// Link menu: answering links, then an unreachable pinned link
 enum LinkMenu {
     struct Choice {
@@ -276,10 +278,10 @@ private struct LinkChart<Picker: View>: View {
                     }
                     .help(L10n.t("The link carrying the stream", "스트림이 지나는 링크"))
                     value(StatName.throughput, Format.gbps(bytesPerSecond: s.throughputBitsPerSecond / 8), .green)
-                        .help(L10n.t("Screen data sent to \(receiver) per second, without sound and cursor; it rises as more of the screen changes",
+                        .help(L10n.tf("Screen data sent to %@ per second, without sound and cursor; it rises as more of the screen changes", ["\(receiver)"], "Screen data sent to \(receiver) per second, without sound and cursor; it rises as more of the screen changes",
                                      "지금 \(receiver)에 보내는 초당 화면 데이터입니다. 소리와 커서는 빠집니다. 화면이 많이 바뀔수록 커집니다"))
                     value(StatName.latency, StatValue.latency(s.latencyMs), .blue)
-                        .help(L10n.t("Round trip to \(receiver) and back over this link", "이 링크로 \(receiver)까지 왕복하는 시간"))
+                        .help(L10n.tf("Round trip to %@ and back over this link", ["\(receiver)"], "Round trip to \(receiver) and back over this link", "이 링크로 \(receiver)까지 왕복하는 시간"))
                     value(StatName.blocks, s.config.map { StatValue.blocks(percent: s.dirtyPercent, in: $0.streamPixels) } ?? StatValue.dash, .primary)
                         .help(L10n.t("64-pixel blocks that changed per frame, last second's average, of all on screen; video areas included. A still-looking screen with blocks here has something moving, like a spinner",
                                      "프레임마다 바뀐 64픽셀 블록 수의 최근 1초 평균과 전체 블록 수입니다. 비디오로 보낸 영역도 들어갑니다. 멈춘 것 같은 화면에서도 숫자가 있으면 스피너처럼 움직이는 곳이 있습니다"))
@@ -308,8 +310,9 @@ private struct SettingsPage: View {
     @ObservedObject var feed: PopoverFeed
     @ObservedObject var settings: SenderSettings
     var back: () -> Void
+    @AppStorage("openAppsOnExtendedDisplay") private var openAppsOnExtendedDisplay = false
     /// Re-read after a removal; the keychain posts no change
-    @State private var paired: [(id: String, name: String)] = []
+    @PackagedState private var paired: [(id: String, name: String)] = []
     private var model: AppModel { feed.model }
 
     init(feed: PopoverFeed, back: @escaping () -> Void) {
@@ -335,7 +338,7 @@ private struct SettingsPage: View {
                 VStack(alignment: .leading, spacing: 8) {
                     SwitchRow(title: L10n.t("Connect automatically", "자동으로 연결"), isOn: $settings.autoConnect)
                         .help(settings.lastReceiver.map {
-                            L10n.t("Connects to \($0) when it appears, after sleep, and after the link drops",
+                            L10n.tf("Connects to %@ when it appears, after sleep, and after the link drops", ["\($0)"], "Connects to \($0) when it appears, after sleep, and after the link drops",
                                    "\($0)에 다시 연결합니다: 보일 때, 잠자기에서 깨어났을 때, 링크가 끊겼을 때")
                         } ?? L10n.t("Connects to the receiver you last connected to", "마지막으로 연결한 수신기에 연결합니다"))
                     SwitchRow(title: L10n.t("Open at login", "로그인 시 열기"),
@@ -379,8 +382,15 @@ private struct SettingsPage: View {
         let fixedSize = settings.displayRole == .mirror && settings.mirrorFit == .mac
         return Card(title: L10n.t("Display", "디스플레이")) {
             RoleRows(settings: settings, mac: mac, receiver: receiver)
+            if settings.displayRole == .extend {
+                Toggle(L10n.t("Open apps on the extended display", "확장 디스플레이에서 앱 열기"),
+                       isOn: $openAppsOnExtendedDisplay)
+                    .onChange(of: openAppsOnExtendedDisplay) { _, enabled in
+                        if enabled { ExtendedDisplayLaunch.requestAccess() }
+                    }
+            }
             Row(label: L10n.t("Size", "크기"), value: "",
-                help: fixedSize ? L10n.t("Mirroring for \(mac) shows its main display at its own size", "\(mac)에 맞춘 복제는 주 디스플레이를 그 크기 그대로 보여 줍니다")
+                help: fixedSize ? L10n.tf("Mirroring for %@ shows its main display at its own size", ["\(mac)"], "Mirroring for \(mac) shows its main display at its own size", "\(mac)에 맞춘 복제는 주 디스플레이를 그 크기 그대로 보여 줍니다")
                                 : L10n.t("Applies while streaming. System Settings → Displays lists the same sizes", "스트리밍 중에도 바로 적용됩니다. 시스템 설정 → 디스플레이에도 같은 크기가 있습니다")) {
                 Picker("", selection: $settings.displaySize) {
                     ForEach(DisplaySize.allCases) { size in
@@ -408,7 +418,7 @@ private struct SettingsPage: View {
                 .fixedSize()
             }
             SwitchRow(title: L10n.t("120 fps (experimental)", "120fps (실험)"), isOn: $settings.highRefresh)
-                .help(L10n.t("For receivers at 120 Hz or more over Thunderbolt: \(mac)'s encoder is timed when connecting, and the stream goes at 120 fps when it takes under half a frame. Off: up to 60 fps. Applies from the next connection",
+                .help(L10n.tf("For receivers at 120 Hz or more over Thunderbolt: %@'s encoder is timed when connecting, and the stream goes at 120 fps when it takes under half a frame. Off: up to 60 fps. Applies from the next connection", ["\(mac)"], "For receivers at 120 Hz or more over Thunderbolt: \(mac)'s encoder is timed when connecting, and the stream goes at 120 fps when it takes under half a frame. Off: up to 60 fps. Applies from the next connection",
                              "120Hz 이상인 수신 화면에 Thunderbolt로 연결할 때, 연결하면서 \(mac)의 인코딩 시간을 재서 한 프레임의 절반 안에 끝나면 120fps로 보냅니다. 끄면 최대 60fps입니다. 다음 연결부터 적용됩니다"))
             Button(L10n.t("Arrange Displays…", "디스플레이 배치…")) {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension")!)
@@ -470,7 +480,7 @@ private struct ReceiverOptionsCard: View {
                 }
                 SwitchRow(title: L10n.t("Switch to the panel's 1:1 resolution", "패널 1:1 해상도로 전환"),
                           isOn: Binding(get: { options.matchPanelMode }, set: { edit(ReceiverOptionsChange(matchPanelMode: $0)) }))
-                    .help(L10n.t("While streaming, a scaled resolution on \(receiver) switches to the panel's own, so the stream is not resampled twice. \(reconnects)",
+                    .help(L10n.tf("While streaming, a scaled resolution on %@ switches to the panel's own, so the stream is not resampled twice. %@", ["\(receiver)", "\(reconnects)"], "While streaming, a scaled resolution on \(receiver) switches to the panel's own, so the stream is not resampled twice. \(reconnects)",
                                  "스트리밍하는 동안 \(receiver)의 스케일된 해상도를 패널 본래 해상도로 바꿔 스트림이 두 번 리샘플링되지 않게 합니다. \(reconnects)"))
                 Row(label: L10n.t("Connection effect", "연결 효과"), value: "",
                     help: L10n.t("Applies from the next connection", "다음 연결부터 적용됩니다")) {
@@ -479,14 +489,14 @@ private struct ReceiverOptionsCard: View {
                     }
                 }
                 Row(label: L10n.t("Display with no sender", "송신기가 없을 때 화면"), value: "",
-                    help: L10n.t("After a disconnect. A stop on \(receiver) always shows its desktop", "연결이 끊긴 뒤의 화면입니다. \(receiver)에서 중지하면 항상 데스크톱이 보입니다")) {
+                    help: L10n.tf("After a disconnect. A stop on %@ always shows its desktop", ["\(receiver)"], "After a disconnect. A stop on \(receiver) always shows its desktop", "연결이 끊긴 뒤의 화면입니다. \(receiver)에서 중지하면 항상 데스크톱이 보입니다")) {
                     menu(Binding(get: { options.onDisconnect }, set: { edit(ReceiverOptionsChange(onDisconnect: $0)) })) {
                         ForEach(ReceiverOptions.OnDisconnect.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                 }
                 SwitchRow(title: L10n.t("Open at login", "로그인 시 열기"),
                           isOn: Binding(get: { options.launchAtLogin }, set: { edit(ReceiverOptionsChange(launchAtLogin: $0)) }))
-                Text(L10n.t("Connections it accepts, pairings and permission to shut down are set on \(receiver).",
+                Text(L10n.tf("Connections it accepts, pairings and permission to shut down are set on %@.", ["\(receiver)"], "Connections it accepts, pairings and permission to shut down are set on \(receiver).",
                             "받을 연결, 페어링, 시스템 종료 허용은 \(receiver)에서 설정합니다."))
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -545,23 +555,23 @@ private struct BrightnessCard: View {
         let receiver = model.receiverName, mac = model.macName
         Card(title: L10n.t("Brightness", "밝기")) {
             VStack(alignment: .leading, spacing: 8) {
-                SwitchRow(title: L10n.t("Follow \(mac)'s brightness", "\(mac) 밝기 따라가기"),
+                SwitchRow(title: L10n.tf("Follow %@'s brightness", ["\(mac)"], "Follow \(mac)'s brightness", "\(mac) 밝기 따라가기"),
                           isOn: Binding(get: { settings.brightnessFollows }, set: { model.setBrightnessFollows($0) }))
-                    .help(L10n.t("On: \(receiver) follows \(mac)'s brightness keys, Control Center and auto-brightness. Off: set \(receiver) on its own, and dim \(mac) freely. \(receiver) stays as it is after you disconnect",
+                    .help(L10n.tf("On: %@ follows %@'s brightness keys, Control Center and auto-brightness. Off: set %@ on its own, and dim %@ freely. %@ stays as it is after you disconnect", ["\(receiver)", "\(mac)", "\(receiver)", "\(mac)", "\(receiver)"], "On: \(receiver) follows \(mac)'s brightness keys, Control Center and auto-brightness. Off: set \(receiver) on its own, and dim \(mac) freely. \(receiver) stays as it is after you disconnect",
                                  "켜면 \(receiver) 밝기가 \(mac)의 밝기 키, 제어 센터, 자동 밝기를 따릅니다. 끄면 \(receiver) 밝기를 따로 정하고 \(mac) 화면은 마음대로 어둡게 둘 수 있습니다. 연결을 끊어도 \(receiver) 밝기는 그대로 둡니다"))
                 if let level = model.snapshot.macBrightness {
                     LevelSlider(name: mac, value: level) { model.setMacBrightness($0) }
                     if settings.brightnessFollows, let id = model.snapshot.peer?.receiverID {
                         let stops = settings.brightnessOffset(for: id)
-                        LevelSlider(name: L10n.t("\(receiver) brightness offset", "\(receiver) 밝기 보정"), value: stops,
+                        LevelSlider(name: L10n.tf("%@ brightness offset", ["\(receiver)"], "\(receiver) brightness offset", "\(receiver) 밝기 보정"), value: stops,
                                     range: BrightnessOffset.range, detail: BrightnessOffset.label(stops)) {
                             settings.setBrightnessOffset($0, for: id)
                         }
-                        .help(L10n.t("Keeps \(receiver) brighter or dimmer than \(mac) while following. At 0% both screens give the same nits. Once \(receiver) reaches its maximum, it gets no brighter",
+                        .help(L10n.tf("Keeps %@ brighter or dimmer than %@ while following. At 0% both screens give the same nits. Once %@ reaches its maximum, it gets no brighter", ["\(receiver)", "\(mac)", "\(receiver)"], "Keeps \(receiver) brighter or dimmer than \(mac) while following. At 0% both screens give the same nits. Once \(receiver) reaches its maximum, it gets no brighter",
                                      "따라가는 동안 \(receiver) 밝기를 \(mac)보다 밝거나 어둡게 맞춥니다. 0%면 두 화면의 니트가 같습니다. \(receiver) 밝기가 최대에 닿으면 더 밝아지지 않습니다"))
                     }
                 } else if settings.brightnessFollows {
-                    Text(L10n.t("\(mac) has no built-in screen on; \(receiver) keeps its brightness", "\(mac)에 켜진 내장 화면이 없어 \(receiver) 밝기를 그대로 둡니다"))
+                    Text(L10n.tf("%@ has no built-in screen on; %@ keeps its brightness", ["\(mac)", "\(receiver)"], "\(mac) has no built-in screen on; \(receiver) keeps its brightness", "\(mac)에 켜진 내장 화면이 없어 \(receiver) 밝기를 그대로 둡니다"))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 if !settings.brightnessFollows {
@@ -585,7 +595,7 @@ private struct LevelSlider: View {
     /// Value text at the trailing edge
     var detail: String?
     var set: (Double) -> Void
-    @State private var held: Double?
+    @PackagedState private var held: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -648,11 +658,11 @@ private struct SoundCard: View {
         let receiver = model.receiverName, mac = model.macName
         Card(title: L10n.t("Sound", "소리")) {
             VStack(alignment: .leading, spacing: 8) {
-                SwitchRow(title: L10n.t("Play on \(receiver)", "\(receiver)에서 재생"), isOn: $settings.sound)
-                    .help(L10n.t("\(mac) stays silent while \(receiver) plays; \(receiver) follows \(mac)'s volume and mute. Headphones and Bluetooth outputs like AirPods keep the sound. Asks once for System Audio Recording permission. About 1.5 Mbps",
+                SwitchRow(title: L10n.tf("Play on %@", ["\(receiver)"], "Play on \(receiver)", "\(receiver)에서 재생"), isOn: $settings.sound)
+                    .help(L10n.tf("%@ stays silent while %@ plays; %@ follows %@'s volume and mute. Headphones and Bluetooth outputs like AirPods keep the sound. Asks once for System Audio Recording permission. About 1.5 Mbps", ["\(mac)", "\(receiver)", "\(receiver)", "\(mac)"], "\(mac) stays silent while \(receiver) plays; \(receiver) follows \(mac)'s volume and mute. Headphones and Bluetooth outputs like AirPods keep the sound. Asks once for System Audio Recording permission. About 1.5 Mbps",
                                  "\(receiver)에서 재생하는 동안 \(mac)에서는 소리가 나지 않고, \(receiver) 음량과 음소거는 \(mac) 설정을 따릅니다. 헤드폰이나 AirPods 같은 블루투스 출력으로 들을 때는 넘기지 않습니다. 처음 한 번 시스템 오디오 녹음 권한을 묻습니다. 약 1.5Mbps를 씁니다"))
                 if settings.sound && model.snapshot.soundOnHeadphones {
-                    Text(L10n.t("Headphones in use: sound stays on \(mac)", "헤드폰 사용 중이라 \(mac)에서 소리가 납니다"))
+                    Text(L10n.tf("Headphones in use: sound stays on %@", ["\(mac)"], "Headphones in use: sound stays on \(mac)", "헤드폰 사용 중이라 \(mac)에서 소리가 납니다"))
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 // This Mac's output; named for where the sound comes out
@@ -670,15 +680,15 @@ private struct SoundCard: View {
 private struct PairingCard: View {
     @ObservedObject var feed: PopoverFeed
     var receiver: String
-    @State private var code = ""
-    @State private var shakes = 0
-    @State private var wrong = false
+    @PackagedState private var code = ""
+    @PackagedState private var shakes = 0
+    @PackagedState private var wrong = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var model: AppModel { feed.model }
 
     var body: some View {
         // Receiver named once, in the title
-        Card(title: L10n.t("Pair with \(receiver)", "\(receiver) 페어링")) {
+        Card(title: L10n.tf("Pair with %@", ["\(receiver)"], "Pair with \(receiver)", "\(receiver) 페어링")) {
             Text(L10n.t("Type the 6-digit code shown on its screen.", "화면에 뜬 6자리 코드를 입력하세요."))
                 .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             CodeBoxes(code: $code, wrong: wrong, onSubmit: submit)
@@ -859,18 +869,18 @@ private struct QualityCard: View {
     var testing: Bool
 
     var body: some View {
-        Card(title: L10n.t("Quality test · \(report.receiver)", "품질 테스트 · \(report.receiver)")) {
+        Card(title: L10n.tf("Quality test · %@", ["\(report.receiver)"], "Quality test · \(report.receiver)", "품질 테스트 · \(report.receiver)")) {
             if let v = report.verdict {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(QualityTest.label(v.size)) · \(Int(v.fps.rounded())) fps").font(.system(size: 24, weight: .bold, design: .rounded))
                     // Motion goes as a smaller video layer
                     if let m = v.motion, m != v.size {
-                        Text(L10n.t("motion \(QualityTest.label(m))", "움직임 \(QualityTest.label(m))"))
+                        Text(L10n.tf("motion %@", ["\(QualityTest.label(m))"], "motion \(QualityTest.label(m))", "움직임 \(QualityTest.label(m))"))
                             .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
                     }
                 }
             } else if !testing && !report.stages.isEmpty {
-                Text(L10n.t("Under \(Int(QualityTest.smoothFPS(report.frameRate))) fps at every size",
+                Text(L10n.tf("Under %@ fps at every size", ["\(Int(QualityTest.smoothFPS(report.frameRate)))"], "Under \(Int(QualityTest.smoothFPS(report.frameRate))) fps at every size",
                             "모든 크기에서 \(Int(QualityTest.smoothFPS(report.frameRate)))fps 미만"))
                     .font(.system(size: 15, weight: .semibold))
             }
@@ -886,7 +896,7 @@ private struct QualityCard: View {
                 HStack {
                     ProgressView(value: Double(report.done), total: Double(max(1, report.total)))
                     Text(report.running.map { report.runningTypical ? L10n.t("Testing typical use…", "실사용 측정 중…")
-                                                                    : L10n.t("Testing \(QualityTest.label($0))…", "\(QualityTest.label($0)) 측정 중…") }
+                                                                    : L10n.tf("Testing %@…", ["\(QualityTest.label($0))"], "Testing \(QualityTest.label($0))…", "\(QualityTest.label($0)) 측정 중…") }
                          ?? L10n.t("Measuring the link…", "링크 측정 중…"))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
@@ -940,7 +950,7 @@ struct PopoverView: View {
     @AppStorage("popover.picture") private var showPicture = false
     @AppStorage("popover.resources") private var showResources = false
     @AppStorage("popover.hardware") private var showHardware = false
-    @State private var showOthers = false
+    @PackagedState private var showOthers = false
     private var model: AppModel { feed.model }
 
     init(feed: PopoverFeed) {
@@ -1102,7 +1112,7 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L10n.t("Quality test", "품질 테스트")).font(.headline)
             if let name = model.pairingWith { PairingCard(feed: feed, receiver: name).id(model.pairingAttempt) }
-            Text(L10n.t("\(model.testReport?.receiver ?? model.receiverName) shows full-motion frames at each size for a few seconds.",
+            Text(L10n.tf("%@ shows full-motion frames at each size for a few seconds.", ["\(model.testReport?.receiver ?? model.receiverName)"], "\(model.testReport?.receiver ?? model.receiverName) shows full-motion frames at each size for a few seconds.",
                         "\(model.testReport?.receiver ?? model.receiverName)에 크기별로 몇 초씩 전체가 움직이는 화면이 나옵니다."))
                 .font(.system(size: 11)).foregroundStyle(.secondary)
             if let report = model.testReport { QualityCard(report: report, testing: true) }
@@ -1135,7 +1145,7 @@ struct PopoverView: View {
                 }
                 // Warnings stay visible while folded
                 if let missing = s.missingLink {
-                    Text(L10n.t("\(LinkLabel.name(missing)) does not reach the receiver; using the fastest link",
+                    Text(L10n.tf("%@ does not reach the receiver; using the fastest link", ["\(LinkLabel.name(missing))"], "\(LinkLabel.name(missing)) does not reach the receiver; using the fastest link",
                                 "\(LinkLabel.name(missing))(으)로는 수신기에 닿지 않아 가장 빠른 링크를 씁니다"))
                         .font(.system(size: 11)).foregroundStyle(.orange)
                 }
@@ -1143,14 +1153,14 @@ struct PopoverView: View {
                     Text(advice).font(.system(size: 11)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
                 if s.qualityLowered, let now = s.videoBitrate, let start = s.videoStartBitrate {
-                    Text(L10n.t("The network is busy: sending at lower quality (video \(now / 1_000_000) of \(start / 1_000_000) Mbps)",
+                    Text(L10n.tf("The network is busy: sending at lower quality (video %@ of %@ Mbps)", ["\(now / 1_000_000)", "\(start / 1_000_000)"], "The network is busy: sending at lower quality (video \(now / 1_000_000) of \(start / 1_000_000) Mbps)",
                                 "네트워크가 혼잡해 화질을 낮춰 보내는 중입니다(영상 \(now / 1_000_000)/\(start / 1_000_000) Mbps)"))
                         .font(.system(size: 11)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
                 if showConnection {
                     Box {
                         Row(L10n.t("Interface", "인터페이스"), s.interface ?? StatValue.dash,
-                            help: L10n.t("\(mac)'s network interface on that link", "그 링크에 쓰이는 \(mac)의 네트워크 인터페이스"))
+                            help: L10n.tf("%@'s network interface on that link", ["\(mac)"], "\(mac)'s network interface on that link", "그 링크에 쓰이는 \(mac)의 네트워크 인터페이스"))
                         Row(StatName.capacity, StatValue.capacity(s.capacityGbps),
                             help: L10n.t("Measured once at connect by sending data for 0.3 s; not the cable's rated speed",
                                          "연결할 때 한 번, 0.3초 동안 실제로 보내 본 속도입니다. 케이블 규격 속도(예: Thunderbolt 40Gbps)가 아닙니다"))
@@ -1165,12 +1175,20 @@ struct PopoverView: View {
             // Folded: controls and the frame counts only
             Card(title: StatName.picture, expanded: $showPicture) {
                 RoleRows(settings: model.settings, mac: mac, receiver: receiver)
+                Row(label: L10n.t("Transmission mode", "전송 모드"), value: "", help: nil) {
+                    Picker("", selection: Binding(get: { model.settings.transmissionMode }, set: { model.setTransmissionMode($0) })) {
+                        ForEach(TransmissionMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
+                }
                 Row(StatName.frames,
                     "\(Int(s.captureFPS.rounded())) · \(Int(s.sentFPS.rounded())) · \(Int((s.receiver?.displayedFPS ?? 0).rounded()))",
-                    help: L10n.t("Per second: frames \(mac) drew, sent, and \(receiver) showed; shown counts redraws too, so it can pass sent",
+                    help: L10n.tf("Per second: frames %@ drew, sent, and %@ showed; shown counts redraws too, so it can pass sent", ["\(mac)", "\(receiver)"], "Per second: frames \(mac) drew, sent, and \(receiver) showed; shown counts redraws too, so it can pass sent",
                                  "초당 프레임: \(mac)에서 그린 것, 보낸 것, \(receiver)에서 표시한 것. 표시에는 다시 그린 것도 들어가 보낸 것보다 많을 수 있습니다"))
                 if showPicture {
-                    if let verdict = s.highRefresh {
+                    if model.settings.transmissionMode == .automatic, let verdict = s.highRefresh {
                         Text(HighRefreshLabel.text(verdict)).font(.system(size: 11))
                             .foregroundStyle(verdict == .needsThunderbolt ? Color.secondary : Color.primary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1185,7 +1203,7 @@ struct PopoverView: View {
                         let target = MotionLabel.target(c, videoBitrate: s.videoBitrate)
                         Row(StatName.motion, MotionLabel.text(c, videoBitrate: s.videoBitrate, lossyTiles: s.lossyTiles),
                             help: target != nil
-                                ? L10n.t("Moving areas go out as video: the whole screen scaled to this size, scaled back up on \(receiver). Once still, they return at full size as BC7",
+                                ? L10n.tf("Moving areas go out as video: the whole screen scaled to this size, scaled back up on %@. Once still, they return at full size as BC7", ["\(receiver)"], "Moving areas go out as video: the whole screen scaled to this size, scaled back up on \(receiver). Once still, they return at full size as BC7",
                                          "움직이는 영역은 비디오로 보냅니다. 화면 전체를 이 크기로 줄여 인코딩하고 \(receiver)에서 원래 크기로 늘립니다. 멈추면 원래 크기의 BC7로 다시 보냅니다")
                                 : L10n.t("BC7 while half the measured link covers it; past that, BC1: same size, half the data, banded gradients",
                                          "링크 실측 속도의 절반 안에서는 BC7로 선명하게, 넘으면 BC1로 보냅니다. BC1은 크기는 같고 데이터는 절반이지만 그라데이션에 띠가 생깁니다"))
@@ -1194,13 +1212,13 @@ struct PopoverView: View {
                                 help: L10n.t("What the video encoder aims for; lowered while the network is busy, raised again after. Data actually sent is the throughput",
                                              "비디오 인코더가 맞추려는 비트레이트입니다. 네트워크가 혼잡하면 낮추고 풀리면 다시 올립니다. 실제로 보낸 양은 전송량을 보세요"))
                         }
-                        SwitchRow(title: L10n.t("Show sent blocks on \(receiver)", "\(receiver)에 보낸 블록 표시"), isOn: Binding(get: { model.flashBlocks }, set: { model.flashBlocks = $0 }))
+                        SwitchRow(title: L10n.tf("Show sent blocks on %@", ["\(receiver)"], "Show sent blocks on \(receiver)", "\(receiver)에 보낸 블록 표시"), isOn: Binding(get: { model.flashBlocks }, set: { model.flashBlocks = $0 }))
                             .help(L10n.t("For checking: changed blocks flash red, blocks sent again sharper yellow, video blue. Off when Afterscreen starts again",
                                          "확인용: 바뀐 블록은 빨강, 선명하게 다시 보낸 블록은 노랑, 비디오는 파랑으로 잠깐 칠합니다. Afterscreen을 다시 실행하면 꺼집니다"))
                         if let options = s.receiverOptions, options.editable {
-                            SwitchRow(title: L10n.t("Show the HUD on \(receiver)", "\(receiver)에 HUD 표시"),
+                            SwitchRow(title: L10n.tf("Show the HUD on %@", ["\(receiver)"], "Show the HUD on \(receiver)", "\(receiver)에 HUD 표시"),
                                       isOn: Binding(get: { options.hud }, set: { model.changeReceiver(ReceiverOptionsChange(hud: $0)) }))
-                                .help(L10n.t("Link and frame figures over the picture. ⌥⌘I on \(receiver) also shows or hides them",
+                                .help(L10n.tf("Link and frame figures over the picture. ⌥⌘I on %@ also shows or hides them", ["\(receiver)"], "Link and frame figures over the picture. ⌥⌘I on \(receiver) also shows or hides them",
                                              "화면 위에 링크와 프레임 정보를 띄웁니다. \(receiver)에서 ⌥⌘I로도 켜고 끕니다"))
                         }
                         Row(StatName.compression, StatValue.compression(s.compressionRatio),
@@ -1209,7 +1227,7 @@ struct PopoverView: View {
                     }
                 }
                 Row(label: StatName.deband, value: "",
-                    help: L10n.t("Fills 8-bit steps in dark gradients on \(receiver), in tile areas only, not in video. Higher reaches wider and uses more of its GPU",
+                    help: L10n.tf("Fills 8-bit steps in dark gradients on %@, in tile areas only, not in video. Higher reaches wider and uses more of its GPU", ["\(receiver)"], "Fills 8-bit steps in dark gradients on \(receiver), in tile areas only, not in video. Higher reaches wider and uses more of its GPU",
                                  "어두운 그라데이션의 8비트 계단을 \(receiver)에서 부드럽게 메웁니다. 타일로 보낸 영역에만 적용되고 비디오에는 적용되지 않습니다. 강할수록 넓게 메우고 \(receiver) GPU를 더 씁니다")) {
                     Picker("", selection: Binding(get: { model.settings.deband }, set: { model.setDeband($0) })) {
                         ForEach(Deband.allCases, id: \.self) { Text(DebandLabel.name($0)).tag($0) }
@@ -1236,7 +1254,7 @@ struct PopoverView: View {
                                 help: L10n.t("This app only. CPU: one core is 100%. GPU: drawing the screen; video decoding not included",
                                              "이 앱만 셉니다. CPU는 코어 하나가 100%입니다. GPU는 화면을 그리는 시간이며 비디오 디코딩은 빠집니다"))
                             Row(StatName.upload(receiver), StatValue.upload(r.uploadMs, decompress: r.decompressMs),
-                                help: L10n.t("Latest tile frame on \(receiver): preparing the upload · LZ4 decompression. Video decoding not included",
+                                help: L10n.tf("Latest tile frame on %@: preparing the upload · LZ4 decompression. Video decoding not included", ["\(receiver)"], "Latest tile frame on \(receiver): preparing the upload · LZ4 decompression. Video decoding not included",
                                              "\(receiver)에서 마지막 타일 프레임을 처리한 시간: 업로드 준비 · LZ4 해제. 비디오 디코딩은 빠집니다"))
                         } else {
                             Row(receiver, L10n.t("waiting for stats", "통계 기다리는 중"))
@@ -1246,7 +1264,7 @@ struct PopoverView: View {
             }
             if let p = s.peer {
                 VStack(alignment: .leading, spacing: 4) {
-                    SectionTitle(title: L10n.t("\(model.receiverName) hardware", "\(model.receiverName) 하드웨어"), expanded: $showHardware)
+                    SectionTitle(title: L10n.tf("%@ hardware", ["\(model.receiverName)"], "\(model.receiverName) hardware", "\(model.receiverName) 하드웨어"), expanded: $showHardware)
                     if showHardware {
                         Box {
                             Row(L10n.t("Model", "모델"), p.marketingName, mono: false)
@@ -1269,10 +1287,10 @@ enum HighRefreshLabel {
         let ms = { (v: Double) in String(format: "%.1f", v) }
         switch verdict {
         case .high(let t):
-            return L10n.t("120 fps experiment: encoding takes \(ms(t)) ms, sending at 120 fps",
+            return L10n.tf("120 fps experiment: encoding takes %@ ms, sending at 120 fps", ["\(ms(t))"], "120 fps experiment: encoding takes \(ms(t)) ms, sending at 120 fps",
                           "120fps 실험: 인코딩 \(ms(t))ms로 여유가 있어 120fps로 보냅니다")
         case .encoderBusy(let t?):
-            return L10n.t("120 fps experiment: encoding takes \(ms(t)) ms, too long for 120; sending at 60 fps",
+            return L10n.tf("120 fps experiment: encoding takes %@ ms, too long for 120; sending at 60 fps", ["\(ms(t))"], "120 fps experiment: encoding takes \(ms(t)) ms, too long for 120; sending at 60 fps",
                           "120fps 실험: 인코딩이 프레임당 \(ms(t))ms라 여유가 없어 60fps로 보냅니다")
         case .encoderBusy(nil):
             return L10n.t("120 fps experiment: the encoder could not be timed; sending at 60 fps",
@@ -1281,7 +1299,7 @@ enum HighRefreshLabel {
             return L10n.t("120 fps experiment: Thunderbolt only; sending at 60 fps",
                           "120fps 실험: Thunderbolt 연결에서만 켜집니다. 지금은 60fps로 보냅니다")
         case .linkTooSlow(let gbps):
-            return L10n.t("120 fps experiment: the link measured \(String(format: "%.1f", gbps)) Gbps, too slow for lossless 120 fps; sending at 60 fps",
+            return L10n.tf("120 fps experiment: the link measured %@ Gbps, too slow for lossless 120 fps; sending at 60 fps", [String(format: "%.1f", gbps)], "120 fps experiment: the link measured \(String(format: "%.1f", gbps)) Gbps, too slow for lossless 120 fps; sending at 60 fps",
                           "120fps 실험: 링크 실측 \(String(format: "%.1f", gbps))Gbps로 120fps 무손실에 부족해 60fps로 보냅니다")
         }
     }

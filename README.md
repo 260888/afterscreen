@@ -1,5 +1,20 @@
 # Afterscreen
 
+
+## 中文改版
+
+这是 [lakystars/afterscreen](https://github.com/lakystars/afterscreen) 的社区改版，保留上游历史、贡献者署名及 [MIT 许可证](LICENSE)。
+
+- 两端新增简体中文，保留英语和韩语。
+- 发送端新增自动、高帧率和低延迟模式。Wi‑Fi 低延迟模式在重新连接时将动态视频层限制在 1080p，桌面仍可使用面板原生分辨率。
+- 实时监控注明当前链路、采集／发送／显示帧率和 TCP 往返延迟。
+- 扩展模式下，沿水平方向左右来回晃鼠标两次可切换指针所在屏幕。拖拽时不触发。
+- 可启用「在扩展屏打开应用」。此功能需要发送端的辅助功能权限，并依赖应用激活事件及应用窗口允许移动。
+
+**构建**：在 Apple Silicon Mac 上使用兼容的 Xcode 工具链运行 `zsh scripts/package_apps.sh`。脚本会打包发送端和接收端，并检查接收端的 Intel 架构及 macOS 10.15 部署目标。实测构建通过，接收端的 Intel 切片通过 Rosetta 启动检查。各机型上的 Wi‑Fi 帧率和延迟取决于实际设备和网络。
+
+The documentation below describes upstream Afterscreen.
+
 [한국어](README.ko.md)
 
 Use an iMac as a display for your Apple Silicon Mac, extended or mirrored, at the iMac's own resolution: up to 5120 × 2880 at 60 fps.

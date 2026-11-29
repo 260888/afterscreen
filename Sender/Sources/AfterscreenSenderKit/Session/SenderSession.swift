@@ -127,6 +127,7 @@ public final class SenderSession {
     private var sound: Bool
     /// Experiment: above 60 fps when the encoder keeps up
     private let highRefresh: Bool
+    private var transmissionMode: TransmissionMode = .automatic
     private var deband: Deband
     /// Last brightness sent; the receiver's panel follows this Mac's
     private var brightnessSent: Double?
@@ -162,6 +163,7 @@ public final class SenderSession {
     /// `true`: resumed over `to`; `false`: the session ends next
     public var onResume: ((_ resumed: Bool, _ from: LinkKind?, _ to: LinkKind) -> Void)?
     private var display: VirtualDisplay?
+    private var extendedLaunch: ExtendedDisplayLaunch?
     private var capture: Capture?
     private var cursor: CursorTracker?
     private var streamer: FrameStreamer?
@@ -236,6 +238,11 @@ public final class SenderSession {
     }
 
     /// Receiver 8-bit step smoothing; sent at handshake and on change
+    public func setTransmissionMode(_ mode: TransmissionMode) {
+        transmissionMode = mode
+        streamer?.setTransmissionMode(mode)
+    }
+
     public func setDeband(_ level: Deband) {
         deband = level
         connection?.send(Message(type: .deband, payload: DebandWire.encode(level)))
@@ -367,7 +374,7 @@ public final class SenderSession {
             DispatchQueue.main.async {
                 guard let self = self, !self.ended else { return }
                 let chosen = RoutePlanner.select(routes, prefer: self.link)
-                guard !chosen.routes.isEmpty else { return self.end(L10n.t("No Thunderbolt, USB, Ethernet or Wi-Fi route to \(self.target.name)",
+                guard !chosen.routes.isEmpty else { return self.end(L10n.tf("No Thunderbolt, USB, Ethernet or Wi-Fi route to %@", ["\(self.target.name)"], "No Thunderbolt, USB, Ethernet or Wi-Fi route to \(self.target.name)",
                                                                                   "\(self.target.name)까지 Thunderbolt, USB, 이더넷, Wi-Fi 경로가 없습니다")) }
                 self.update { $0.missingLink = chosen.fellBack ? self.link : nil }
                 self.fallback = RoutePlanner.fallback(routes, prefer: self.link)
@@ -384,9 +391,9 @@ public final class SenderSession {
                 fallback = []
                 return connect(others)
             }
-            return end(L10n.t("Could not reach \(target.name)", "\(target.name)에 연결할 수 없습니다"))
+            return end(L10n.tf("Could not reach %@", ["\(target.name)"], "Could not reach \(target.name)", "\(target.name)에 연결할 수 없습니다"))
         }
-        update { $0.state = L10n.t("Connecting via \(LinkLabel.name(route.kind))", "\(LinkLabel.name(route.kind))로 연결 중") }
+        update { $0.state = L10n.tf("Connecting via %@", ["\(LinkLabel.name(route.kind))"], "Connecting via \(LinkLabel.name(route.kind))", "\(LinkLabel.name(route.kind))로 연결 중") }
         Connection.connect(host: route.address, port: target.port,
                            interfaceName: route.kind == .loopback ? nil : route.interface, timeout: 2) { [weak self] result in
             DispatchQueue.main.async {
@@ -645,23 +652,29 @@ public final class SenderSession {
 
     /// Size and rate stay; path and video follow the link
     /// A larger video layer is checked against the encoder first
+    private func motionLimit(on link: LinkKind, encoderLimit: PixelSize?) -> PixelSize? {
+        guard purpose == .display, transmissionMode == .lowLatency, link == .wifi else { return encoderLimit }
+        let limit = PixelSize(width: 1920, height: 1080)
+        return encoderLimit.flatMap { $0.pixelCount < limit.pixelCount ? $0 : nil } ?? limit
+    }
+
     private func chooseHandoff(gbps: Double) {
         guard let h = handoff, let welcome = snapshot.peer, var current = snapshot.config else { return handoffFailed("no stream to move", retry: false) }
         // 120 fps is Thunderbolt only
         if h.kind != .thunderbolt { current.frameRate = min(current.frameRate, HighRefresh.base) }
-        let first = PathPolicy.relink(current, link: h.kind, capacityGbps: gbps, welcome: welcome, largestVideo: videoCap)
+        let first = PathPolicy.relink(current, link: h.kind, capacityGbps: gbps, welcome: welcome, largestVideo: motionLimit(on: h.kind, encoderLimit: videoCap))
         guard let layer = first.video else { return beginSwitch(first, videoCap: videoCap) }
         let boxes = PathPolicy.videoBoxes(bitrate: layer.bitrate, codec: layer.codec, fps: first.frameRate)
         // Stream's encoder busy: kept results, else its cap
         if current.video != nil {
             let largest = EncoderCapacity.knownLargest(of: boxes, codec: layer.codec, tenBit: layer.tenBit, fps: first.frameRate) ?? videoCap
-            return beginSwitch(PathPolicy.relink(current, link: h.kind, capacityGbps: gbps, welcome: welcome, largestVideo: largest), videoCap: largest)
+            return beginSwitch(PathPolicy.relink(current, link: h.kind, capacityGbps: gbps, welcome: welcome, largestVideo: motionLimit(on: h.kind, encoderLimit: largest)), videoCap: largest)
         }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let largest = EncoderCapacity.largest(of: boxes, codec: layer.codec, tenBit: layer.tenBit, bitrate: layer.bitrate, fps: first.frameRate)
             DispatchQueue.main.async {
                 guard let self = self, self.handoff?.nonce == h.nonce, self.handoff?.attempt == h.attempt else { return }
-                self.beginSwitch(PathPolicy.relink(current, link: h.kind, capacityGbps: gbps, welcome: welcome, largestVideo: largest), videoCap: largest)
+                self.beginSwitch(PathPolicy.relink(current, link: h.kind, capacityGbps: gbps, welcome: welcome, largestVideo: self.motionLimit(on: h.kind, encoderLimit: largest)), videoCap: largest)
             }
         }
     }
@@ -847,7 +860,7 @@ public final class SenderSession {
         inactiveChecks = Interfaces.isActive(route.interface) == false ? inactiveChecks + 1 : 0
         guard inactiveChecks >= (route.kind == .wifi ? 4 : 2) else { return }
         inactiveChecks = 0
-        linkLost(L10n.t("\(LinkLabel.name(route.kind)) disconnected", "\(LinkLabel.name(route.kind)) 연결이 끊겼습니다"))
+        linkLost(L10n.tf("%@ disconnected", ["\(LinkLabel.name(route.kind))"], "\(LinkLabel.name(route.kind)) disconnected", "\(LinkLabel.name(route.kind)) 연결이 끊겼습니다"))
     }
 
     private func end(_ reason: String) {
@@ -880,6 +893,7 @@ public final class SenderSession {
         // Unmirror before the virtual display goes: this Mac's mode returns
         osMirror?.stop()
         osMirror = nil
+        extendedLaunch = nil
         display = nil
         connection?.close(reason: reason)
         update {
@@ -904,7 +918,7 @@ public final class SenderSession {
                 guard !SenderSession.expectsProof(pairedTarget: !target.deviceID.isEmpty && pairings.key(for: target.deviceID) != nil,
                                                   pairedReceiver: welcome.receiverID.map { pairings.key(for: $0) != nil } ?? false,
                                                   pairedName: pairings.pairs.contains { $0.name == target.name }) else {
-                    return stop(reason: L10n.t("No pairing proof came from \(welcome.name)", "\(welcome.name)에서 페어링 증명이 오지 않았습니다"))
+                    return stop(reason: L10n.tf("No pairing proof came from %@", ["\(welcome.name)"], "No pairing proof came from \(welcome.name)", "\(welcome.name)에서 페어링 증명이 오지 않았습니다"))
                 }
                 return admitted(welcome)
             }
@@ -913,7 +927,7 @@ public final class SenderSession {
             switch challenge.mode {
             case .paired:
                 guard let key = pairings.key(for: receiverID) else {
-                    return stop(reason: L10n.t("\(ComputerName.current) lost its pairing with \(welcome.name); connect again to pair", "\(ComputerName.current)에 \(welcome.name) 페어링 정보가 없습니다. 다시 연결해 페어링하세요"))
+                    return stop(reason: L10n.tf("%@ lost its pairing with %@; connect again to pair", ["\(ComputerName.current)", "\(welcome.name)"], "\(ComputerName.current) lost its pairing with \(welcome.name); connect again to pair", "\(ComputerName.current)에 \(welcome.name) 페어링 정보가 없습니다. 다시 연결해 페어링하세요"))
                 }
                 connection?.send(.auth, json: AuthProof(mac: Pairing.proof(key: key, role: .sender, transcript: transcript(welcome))))
                 update { $0.state = L10n.t("Checking the pairing", "페어링 확인 중") }
@@ -927,7 +941,7 @@ public final class SenderSession {
             guard let welcome = pendingWelcome, let receiverID = welcome.receiverID, let key = pairings.key(for: receiverID),
                   let proof = try? JSONWire.decode(AuthProof.self, from: m.payload),
                   Pairing.matches(proof.mac, Pairing.proof(key: key, role: .receiver, transcript: transcript(welcome))) else {
-                return stop(reason: L10n.t("\(target.name)'s pairing proof did not match", "\(target.name)의 페어링 증명이 맞지 않습니다"))
+                return stop(reason: L10n.tf("%@'s pairing proof did not match", ["\(target.name)"], "\(target.name)'s pairing proof did not match", "\(target.name)의 페어링 증명이 맞지 않습니다"))
             }
             pendingWelcome = nil
             admitted(welcome)
@@ -938,7 +952,7 @@ public final class SenderSession {
                 return stop(reason: L10n.t("The receiver did not confirm the pairing", "수신기가 페어링을 확인하지 않았습니다"))
             }
             guard pairings.save(pair.key, for: receiverID, name: welcome.name) else {
-                return stop(reason: L10n.t("\(ComputerName.current) could not keep the pairing", "\(ComputerName.current)에 페어링을 저장하지 못했습니다"))
+                return stop(reason: L10n.tf("%@ could not keep the pairing", ["\(ComputerName.current)"], "\(ComputerName.current) could not keep the pairing", "\(ComputerName.current)에 페어링을 저장하지 못했습니다"))
             }
             SenderSession.disowned.remove(receiverID)
             pendingWelcome = nil
@@ -986,7 +1000,7 @@ public final class SenderSession {
         }
     }
 
-    public static var stoppedHere: String { L10n.t("Stopped on \(ComputerName.current)", "\(ComputerName.current)에서 연결을 끊었습니다") }
+    public static var stoppedHere: String { L10n.tf("Stopped on %@", ["\(ComputerName.current)"], "Stopped on \(ComputerName.current)", "\(ComputerName.current)에서 연결을 끊었습니다") }
 
     /// The pairing card names the receiver and the error
     static var waitingForCode: String { L10n.t("Waiting for the code", "코드 입력 대기 중") }
@@ -1086,7 +1100,7 @@ public final class SenderSession {
         }
         let test = purpose == .qualityTest
         let choose = { (resolution: StreamResolution, source: PixelSize?, largest: PixelSize?) in
-            PathPolicy.choose(link: link, capacityGbps: gbps, welcome: welcome, resolution: resolution, source: source, largestVideo: largest,
+            PathPolicy.choose(link: link, capacityGbps: gbps, welcome: welcome, resolution: resolution, source: source, largestVideo: self.motionLimit(on: link, encoderLimit: largest),
                               maxFrameRate: maxRate)
         }
         // Automatic resolved per receiver; near the line it holds
@@ -1142,7 +1156,7 @@ public final class SenderSession {
             if SenderSession.logStats {
                 FileHandle.standardError.write(Data("[sender] mirroring refused: \(DisplayMirror.lastError ?? "no source display")\n".utf8))
             }
-            return stop(reason: L10n.t("macOS did not mirror \(ComputerName.current)'s display", "macOS가 \(ComputerName.current) 디스플레이를 미러링하지 않았습니다"))
+            return stop(reason: L10n.tf("macOS did not mirror %@'s display", ["\(ComputerName.current)"], "macOS did not mirror \(ComputerName.current)'s display", "macOS가 \(ComputerName.current) 디스플레이를 미러링하지 않았습니다"))
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self, weak display] in
             guard let display = display else { return }
@@ -1257,9 +1271,10 @@ public final class SenderSession {
             role == .mirror ? mirror(into: display) : keepExtended(display)
         }
         guard let displayID = mirrorSource?.displayID ?? display?.displayID, let connection = connection else { return }
+        if purpose == .display, role == .extend { extendedLaunch = ExtendedDisplayLaunch(displayID: displayID) }
         let streamer: FrameStreamer
         do {
-            streamer = try FrameStreamer(config: config, capacityGbps: snapshot.capacityGbps, connection: connection)
+            streamer = try FrameStreamer(config: config, capacityGbps: snapshot.capacityGbps, connection: connection, mode: transmissionMode)
         } catch {
             return stop(reason: "\(error)")
         }
@@ -1274,7 +1289,7 @@ public final class SenderSession {
         }
 
         let crop = mirrorSource?.region(for: config.streamPixels)
-        let cursor = CursorTracker(displayID: displayID, crop: crop)
+        let cursor = CursorTracker(displayID: displayID, crop: crop, switchesScreens: purpose == .display && role == .extend)
         cursor.onPosition = { [weak self] x, y, visible in
             guard let self = self else { return }
             (self.cursorConnection ?? self.connection)?.send(Message(type: .cursorPos, payload: CursorWire.pos(x: x, y: y, visible: visible)))
@@ -1297,7 +1312,7 @@ public final class SenderSession {
                 // Display off under a power-off: the receiver's bye ends it
                 guard let self = self, self.closing == nil else { return }
                 // Failed here, not the link: the receiver need not wait
-                self.stop(reason: L10n.t("Screen capture stopped: \(reason)", "화면 캡처가 멈췄습니다: \(reason)"))
+                self.stop(reason: L10n.tf("Screen capture stopped: %@", ["\(reason)"], "Screen capture stopped: \(reason)", "화면 캡처가 멈췄습니다: \(reason)"))
             }
         }
         self.capture = capture
@@ -1306,7 +1321,7 @@ public final class SenderSession {
                 // App drops ended sessions; nil self means ended too
                 guard let self = self, !self.ended else { return capture.stop() }
                 if let error = error {
-                    return self.stop(reason: L10n.t("Screen capture failed (\(error.localizedDescription)). Check Screen Recording permission.",
+                    return self.stop(reason: L10n.tf("Screen capture failed (%@). Check Screen Recording permission.", ["\(error.localizedDescription)"], "Screen capture failed (\(error.localizedDescription)). Check Screen Recording permission.",
                                                     "화면 캡처에 실패했습니다(\(error.localizedDescription)). 화면 기록 권한을 확인하세요."))
                 }
                 self.activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical],
@@ -1326,7 +1341,7 @@ public final class SenderSession {
         let stages = QualityTest.stages(panel: config.streamPixels).map { PathPolicy.stage(config, size: $0, largestVideo: videoCap) }
         let usual = typical.map { PathPolicy.stage($0, size: $0.streamPixels, largestVideo: videoCap) }
         let path = config.video.map { v in
-            L10n.t("Tiles + \(v.codec.rawValue.uppercased())\(v.tenBit ? " 10-bit" : "") for motion",
+            L10n.tf("Tiles + %@ for motion", [v.codec.rawValue.uppercased() + (v.tenBit ? " 10 位" : "")], "Tiles + \(v.codec.rawValue.uppercased())\(v.tenBit ? " 10-bit" : "") for motion",
                    "타일 + 움직임은 \(v.codec.rawValue.uppercased())\(v.tenBit ? " 10비트" : "")")
         } ?? L10n.t("Tiles", "타일")
         let report = QualityTest.Report(receiver: snapshot.peer?.marketingName ?? target.name, link: snapshot.link, path: path,
@@ -1340,7 +1355,7 @@ public final class SenderSession {
             self?.update {
                 $0.qualityTest = r
                 $0.state = r.running.map { r.runningTypical ? L10n.t("Testing typical use", "실사용 측정 중")
-                                                             : L10n.t("Testing \(QualityTest.label($0))", "\(QualityTest.label($0)) 측정 중") }
+                                                             : L10n.tf("Testing %@", ["\(QualityTest.label($0))"], "Testing \(QualityTest.label($0))", "\(QualityTest.label($0)) 측정 중") }
                     ?? L10n.t("Test finished", "테스트 완료")
             }
         }

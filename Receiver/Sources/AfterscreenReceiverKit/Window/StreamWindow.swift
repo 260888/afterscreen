@@ -753,7 +753,7 @@ final class StreamWindow {
 
     /// How to leave the stream's Space, shown briefly after opening
     private func showHint() {
-        hintText.string = L10n.t("Control + ← → switches to \(ComputerName.current)'s desktop · right-click for the menu",
+        hintText.string = L10n.tf("Control + ← → switches to %@'s desktop · right-click for the menu", ["\(ComputerName.current)"], "Control + ← → switches to \(ComputerName.current)'s desktop · right-click for the menu",
                                  "Control + ← →로 \(ComputerName.current) 데스크톱과 전환 · 우클릭으로 메뉴")
         placeHint()
         let fade = CAKeyframeAnimation(keyPath: "opacity")

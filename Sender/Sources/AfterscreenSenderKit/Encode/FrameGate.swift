@@ -2,7 +2,7 @@ import Foundation
 
 /// Paces frames to `interval`; holds the newest unsent one
 struct FrameGate<Frame> {
-    let interval: TimeInterval
+    var interval: TimeInterval
     private(set) var pending: Frame?
     private var lastEmit = -Double.infinity
 

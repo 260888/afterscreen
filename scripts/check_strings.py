@@ -168,25 +168,40 @@ def main():
         except (OSError, ValueError) as e:
             problems.append(str(e))
             continue
+        table_used = dict(used)
+        table_types = dict(types)
+        if lproj.stem == "zh-Hans":
+            for source in ROOT.glob("*/Sources/**/*.swift"):
+                calls = re.findall(r'L10n\.(t|tf)\(\s*"((?:[^"\
+]|\.)*)"\s*,', source.read_text())
+                for call, literal in calls:
+                    if "\\(" in literal:
+                        continue
+                    key = unescape_swift(literal)
+                    formatted = call == "tf"
+                    if key not in table_used:
+                        table_used[key] = (source.relative_to(ROOT), formatted)
+                        if formatted:
+                            table_types[key] = {i: "@" for i in range(1, key.count("%@") + 1)}
         problems += [f"{name}: duplicate key {k!r}" for k in duplicates]
-        problems += [f"{name}: missing {k!r} (used at {where})" for k, (where, _) in used.items() if k not in entries]
-        problems += [f"{name}: unused {k!r}" for k in entries if k not in used]
+        problems += [f"{name}: missing {k!r} (used at {where})" for k, (where, _) in table_used.items() if k not in entries]
+        problems += [f"{name}: unused {k!r}" for k in entries if k not in table_used]
         for key, value in entries.items():
-            if key not in used:
+            if key not in table_used:
                 continue
-            if not used[key][1]:
+            if not table_used[key][1]:
                 if SPEC.search(value):
                     problems.append(f"{name}: {key!r} takes no arguments; its value has a placeholder or %%")
                 continue
-            if key not in types:
+            if key not in table_types:
                 continue
             try:
                 found, numbered = arguments(value)
             except ValueError as e:
                 problems.append(f"{name}: {key!r}: {e}")
                 continue
-            if found != types[key]:
-                problems.append(f"{name}: placeholder types differ for {key!r}: {types[key]} vs {found}")
+            if found != table_types[key]:
+                problems.append(f"{name}: placeholder table_types differ for {key!r}: {table_types[key]} vs {found}")
             elif len(found) > 1 and not numbered:
                 problems.append(f"{name}: {key!r} has {len(found)} arguments; number them (%1$@)")
         info = lproj / "InfoPlist.strings"

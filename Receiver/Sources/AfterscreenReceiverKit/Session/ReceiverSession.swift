@@ -336,7 +336,7 @@ public final class ReceiverSession {
         let lost = suspended != nil || unplugged || quiet > ReceiverSession.quietAfter
         guard lost != waiting else { return }
         waiting = lost
-        let detail = unplugged ? L10n.t("\(LinkLabel.name(config.linkKind)) disconnected; finding another link",
+        let detail = unplugged ? L10n.tf("%@ disconnected; finding another link", ["\(LinkLabel.name(config.linkKind))"], "\(LinkLabel.name(config.linkKind)) disconnected; finding another link",
                                         "\(LinkLabel.name(config.linkKind)) 연결이 끊겨 다른 링크를 찾는 중") : nil
         DispatchQueue.main.async { [weak self] in self?.display?.linkWaiting(lost, detail: detail) }
     }
@@ -417,7 +417,7 @@ public final class ReceiverSession {
         }
         switch m.type {
         case .hello:
-            guard currentPeer == nil, pendingHello == nil, let hello = try? JSONWire.decode(Hello.self, from: m.payload) else { return fail("bad hello") }
+            guard currentPeer == nil, pendingHello == nil, let hello = try? JSONWire.decode(Hello.self, from: m.payload) else { return fail(L10n.t("bad hello", "잘못된 연결 요청")) }
             var welcome = hardware
             welcome.channelToken = channelToken
             welcome.handoverToken = handoverToken
@@ -435,7 +435,7 @@ public final class ReceiverSession {
                 connection.send(.welcome, json: welcome)
                 return accept(hello)
             }
-            guard hello.senderID != nil, hello.nonce != nil else { return fail("pairing needs the sender's identity") }
+            guard hello.senderID != nil, hello.nonce != nil else { return fail(L10n.t("pairing needs the sender's identity", "송신기 식별 정보가 있어야 페어링할 수 있습니다")) }
             pendingHello = hello
             receiverNonce = Pairing.nonce()
             if known {
@@ -484,7 +484,7 @@ public final class ReceiverSession {
             auth.limiter.succeeded()
             let kept = Pairing.pairingKey(session, code: code, transcript: t)
             guard auth.store.save(kept, for: senderID, name: hello.name) else {
-                return fail(L10n.t("\(hardware.name) could not keep the pairing", "\(hardware.name)에 페어링을 저장하지 못했습니다"))
+                return fail(L10n.tf("%@ could not keep the pairing", ["\(hardware.name)"], "\(hardware.name) could not keep the pairing", "\(hardware.name)에 페어링을 저장하지 못했습니다"))
             }
             connection.send(.paired, json: AuthProof(mac: Pairing.pairedProof(session, transcript: t)))
             pendingHello = nil
@@ -492,7 +492,7 @@ public final class ReceiverSession {
             accept(hello)
         case .config:
             guard let config = try? JSONWire.decode(StreamConfig.self, from: m.payload),
-                  ReceiverSession.isPlausible(config) else { return fail("bad config") }
+                  ReceiverSession.isPlausible(config) else { return fail(L10n.t("bad config", "잘못된 스트림 설정")) }
             configLock.lock()
             currentConfig = config
             configLock.unlock()
@@ -503,7 +503,7 @@ public final class ReceiverSession {
             frameStarted()
             guard let config = config else {
                 frameFinished()
-                return fail("tile frame before the stream config")
+                return fail(L10n.t("tile frame before the stream config", "스트림 설정 전에 타일 프레임을 받았습니다"))
             }
             let payload = m.payload, refinement = m.flags & TileFlags.refinement != 0
             let geometry = TileGeometry(width: config.streamPixels.width, height: config.streamPixels.height)
@@ -512,8 +512,8 @@ public final class ReceiverSession {
                 self?.frameFinished()
             }
         case .videoParams:
-            guard config?.path == .hybrid else { return fail("video without a hybrid stream") }
-            guard let params = try? VideoWire.parseParams(m.payload) else { return fail("bad video parameters") }
+            guard config?.path == .hybrid else { return fail(L10n.t("video without a hybrid stream", "하이브리드 스트림 없이 영상이 왔습니다")) }
+            guard let params = try? VideoWire.parseParams(m.payload) else { return fail(L10n.t("bad video parameters", "잘못된 영상 매개변수")) }
             let tenBit = config?.video?.tenBit ?? false
             decodeQueue.async { [weak self] in
                 guard let self = self, let display = self.display else { return }
@@ -525,7 +525,7 @@ public final class ReceiverSession {
             frameStarted()
             guard config?.path == .hybrid, let frame = try? VideoWire.parseFrame(m.payload) else {
                 frameFinished()
-                return fail("video frame without a hybrid stream")
+                return fail(L10n.t("video frame without a hybrid stream", "하이브리드 스트림 없이 영상 프레임이 왔습니다"))
             }
             decodeQueue.async { [weak self] in
                 guard let self = self else { return }
@@ -580,7 +580,7 @@ public final class ReceiverSession {
         case .reconfigure:
             // Same size only: the picture and its tiles stay
             guard let next = try? JSONWire.decode(StreamConfig.self, from: m.payload), ReceiverSession.isPlausible(next),
-                  next.streamPixels == config?.streamPixels else { return fail("bad reconfigure") }
+                  next.streamPixels == config?.streamPixels else { return fail(L10n.t("bad reconfigure", "잘못된 스트림 재설정")) }
             configLock.lock()
             currentConfig = next
             configLock.unlock()
@@ -777,7 +777,7 @@ public final class ReceiverSession {
             let frame = try TileFrame(payload: payload, expecting: geometry)
             received.tick()
             if display?.showTiles(frame, present: framesInFlight <= 1, refinement: refinement) == false {
-                queue.async { [weak self] in self?.fail("tile data failed to decode") }
+                queue.async { [weak self] in self?.fail(L10n.t("tile data failed to decode", "타일 데이터 디코딩 실패")) }
             }
         } catch {
             queue.async { [weak self] in self?.fail("bad tile frame: \(error)") }
@@ -789,7 +789,7 @@ public final class ReceiverSession {
     private func decodeFailed() {
         let now = Date()
         recentFailures = recentFailures.filter { now.timeIntervalSince($0) < 10 } + [now]
-        if recentFailures.count >= 3 { return fail("video decoding keeps failing") }
+        if recentFailures.count >= 3 { return fail(L10n.t("video decoding keeps failing", "영상 디코딩이 반복해서 실패합니다")) }
         if now.timeIntervalSince(lastKeyRequest) > 0.5 {
             lastKeyRequest = now
             connection.send(Message(type: .keyRequest))
@@ -853,7 +853,7 @@ public final class ReceiverSession {
     }
 
     private var lockedReason: String {
-        L10n.t("Too many wrong codes on \(hardware.name); try again in a few minutes",
+        L10n.tf("Too many wrong codes on %@; try again in a few minutes", ["\(hardware.name)"], "Too many wrong codes on \(hardware.name); try again in a few minutes",
                "\(hardware.name)에서 코드를 여러 번 틀렸습니다. 몇 분 뒤에 다시 시도하세요")
     }
 

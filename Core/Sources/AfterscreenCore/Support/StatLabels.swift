@@ -45,7 +45,7 @@ public enum MotionLabel {
     /// `videoBitrate` nil with a video layer: encoder failed, BC1 instead
     public static func text(_ config: StreamConfig, videoBitrate: Int?, lossyTiles: Int) -> String {
         if let v = config.video, videoBitrate != nil { return video(v) }
-        return lossyTiles == 0 ? L10n.t("BC7, sharp", "BC7 (선명)") : L10n.t("BC1 on \(lossyTiles) tiles", "BC1 · 타일 \(lossyTiles)개")
+        return lossyTiles == 0 ? L10n.t("BC7, sharp", "BC7 (선명)") : L10n.tf("BC1 on %@ tiles", ["\(lossyTiles)"], "BC1 on \(lossyTiles) tiles", "BC1 · 타일 \(lossyTiles)개")
     }
 
     /// Encoder's target now; nil without a running video layer
@@ -90,7 +90,7 @@ public enum StatName {
     public static var link: String { L10n.t("Link", "링크") }
     public static var throughput: String { L10n.t("Throughput", "전송량") }
     public static var capacity: String { L10n.t("Measured link speed", "링크 실측 속도") }
-    public static var latency: String { L10n.t("Latency", "지연") }
+    public static var latency: String { L10n.t("TCP round-trip time", "TCP 왕복 시간") }
     public static var jitter: String { L10n.t("Jitter", "지연 변동") }
     public static var retransmits: String { L10n.t("Retransmits", "재전송") }
     public static var quality: String { L10n.t("Link quality", "링크 품질") }
@@ -104,7 +104,7 @@ public enum StatName {
     public static var deband: String { L10n.t("Smoothing", "계단 완화") }
     public static var encode: String { L10n.t("Frame processing", "프레임 처리 시간") }
     /// Receiver's texture upload and decompression
-    public static func upload(_ receiver: String) -> String { L10n.t("\(receiver): upload · decompress", "\(receiver): 업로드 · 압축 해제") }
+    public static func upload(_ receiver: String) -> String { L10n.tf("%@: upload · decompress", ["\(receiver)"], "\(receiver): upload · decompress", "\(receiver): 업로드 · 압축 해제") }
 }
 
 /// Value text the popover and the HUD share

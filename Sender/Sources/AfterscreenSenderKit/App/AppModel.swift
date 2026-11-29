@@ -182,7 +182,7 @@ public final class AppModel: ObservableObject {
         reconnect = nil
         guard let session = session else { return ready() }
         sleepReady = ready
-        session.close(reason: L10n.t("\(macName) went to sleep", "\(macName)이(가) 잠자기에 들어갔습니다"))
+        session.close(reason: L10n.tf("%@ went to sleep", ["\(macName)"], "\(macName) went to sleep", "\(macName)이(가) 잠자기에 들어갔습니다"))
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.readyToSleep() }
     }
 
@@ -270,7 +270,7 @@ public final class AppModel: ObservableObject {
         if session.handover(to: link, done: { [weak self] in self?.handedOver($0, to: link, receiver: receiver, faster: false) }) { return }
         reconnect = receiver
         let name = LinkLabel.name(link)
-        session.stop(reason: L10n.t("Switching to \(name)", "\(name)(으)로 바꾸는 중"), relink: true)
+        session.stop(reason: L10n.tf("Switching to %@", ["\(name)"], "Switching to \(name)", "\(name)(으)로 바꾸는 중"), relink: true)
     }
 
     /// Automatic link: a faster link mid-session takes over
@@ -295,7 +295,7 @@ public final class AppModel: ObservableObject {
         if session.handover(to: faster, done: { [weak self] in self?.handedOver($0, to: faster, receiver: receiver, faster: true) }) { return }
         awaitingFasterLink = faster
         reconnect = receiver
-        session.stop(reason: L10n.t("Switching to the faster \(LinkLabel.name(faster))", "더 빠른 \(LinkLabel.name(faster))(으)로 바꾸는 중"), relink: true)
+        session.stop(reason: L10n.tf("Switching to the faster %@", ["\(LinkLabel.name(faster))"], "Switching to the faster \(LinkLabel.name(faster))", "더 빠른 \(LinkLabel.name(faster))(으)로 바꾸는 중"), relink: true)
     }
 
     /// A handover's end: its message, a retry, or a relink
@@ -303,7 +303,7 @@ public final class AppModel: ObservableObject {
         let name = LinkLabel.name(kind)
         switch outcome {
         case .switched:
-            lastMessage = faster ? AppModel.fasterLinkOutcome(wanted: kind, got: kind) : L10n.t("Switched to \(name)", "\(name)(으)로 바꿨습니다")
+            lastMessage = faster ? AppModel.fasterLinkOutcome(wanted: kind, got: kind) : L10n.tf("Switched to %@", ["\(name)"], "Switched to \(name)", "\(name)(으)로 바꿨습니다")
             // Still below the fastest: keeps polling
             considerFasterLink()
         case .stayed where session?.isHandingOver == true:
@@ -311,14 +311,14 @@ public final class AppModel: ObservableObject {
             break
         case .stayed where faster:
             let current = LinkLabel.name(snapshot.link)
-            lastMessage = L10n.t("\(name) did not take over; staying on \(current)", "\(name)(으)로 넘기지 못해 \(current)(으)로 계속 보냅니다")
+            lastMessage = L10n.tf("%@ did not take over; staying on %@", ["\(name)", "\(current)"], "\(name) did not take over; staying on \(current)", "\(name)(으)로 넘기지 못해 \(current)(으)로 계속 보냅니다")
             // Tried again after the backoff
             considerFasterLink()
         case .stayed:
             // A chosen link: relink there as without handover
             guard let session = session, !session.isClosing else { return }
             reconnect = receiver
-            session.stop(reason: L10n.t("Switching to \(name)", "\(name)(으)로 바꾸는 중"), relink: true)
+            session.stop(reason: L10n.tf("Switching to %@", ["\(name)"], "Switching to \(name)", "\(name)(으)로 바꾸는 중"), relink: true)
         case .lost:
             // The session ends next: reconnect over the chosen link
             awaitingFasterLink = faster ? kind : nil
@@ -362,8 +362,8 @@ public final class AppModel: ObservableObject {
 
     static func fasterLinkOutcome(wanted: LinkKind, got: LinkKind?) -> String {
         let name = LinkLabel.name(wanted)
-        return got == wanted ? L10n.t("Switched to the faster \(name)", "더 빠른 \(name)(으)로 바꿨습니다")
-            : L10n.t("\(name) did not connect; on \(LinkLabel.name(got)) instead", "\(name)(으)로 연결하지 못해 \(LinkLabel.name(got))(으)로 연결했습니다")
+        return got == wanted ? L10n.tf("Switched to the faster %@", ["\(name)"], "Switched to the faster \(name)", "더 빠른 \(name)(으)로 바꿨습니다")
+            : L10n.tf("%@ did not connect; on %@ instead", ["\(name)", "\(LinkLabel.name(got))"], "\(name) did not connect; on \(LinkLabel.name(got)) instead", "\(name)(으)로 연결하지 못해 \(LinkLabel.name(got))(으)로 연결했습니다")
     }
 
     private func scheduleFasterLink(after seconds: TimeInterval) {
@@ -403,6 +403,7 @@ public final class AppModel: ObservableObject {
                                     role: settings.displayRole, fit: settings.mirrorFit,
                                     ownBrightness: settings.brightnessFollows ? nil : settings.receiverBrightness,
                                     brightnessOffsets: settings.brightnessOffsets, highRefresh: settings.highRefresh, senderID: settings.deviceID, pairings: pairings)
+        session.setTransmissionMode(settings.transmissionMode)
         session.onUpdate = { [weak self] s in
             guard let self = self else { return }
             self.follow(pairing: s.pairing, wrongCodes: s.wrongCodes)
@@ -426,7 +427,7 @@ public final class AppModel: ObservableObject {
                 self.reconnect = self.receivers.first { $0.name == self.activeReceiver } ?? session?.target
                 return
             }
-            self.lastMessage = L10n.t("\(LinkLabel.name(from)) dropped; continuing over \(LinkLabel.name(to))",
+            self.lastMessage = L10n.tf("%@ dropped; continuing over %@", ["\(LinkLabel.name(from))", "\(LinkLabel.name(to))"], "\(LinkLabel.name(from)) dropped; continuing over \(LinkLabel.name(to))",
                                       "\(LinkLabel.name(from)) 연결이 끊겨 \(LinkLabel.name(to))(으)로 이어서 보냅니다")
             // Held a minute before dropping: tried again from 10 s
             let now = ProcessInfo.processInfo.systemUptime
@@ -521,6 +522,11 @@ public final class AppModel: ObservableObject {
     /// Built-in panel; following, the receiver comes along
     public func setMacBrightness(_ level: Double) {
         PanelBrightness.setBuiltIn(level)
+    }
+
+    public func setTransmissionMode(_ mode: TransmissionMode) {
+        settings.transmissionMode = mode
+        session?.setTransmissionMode(mode)
     }
 
     public func setDeband(_ level: Deband) {

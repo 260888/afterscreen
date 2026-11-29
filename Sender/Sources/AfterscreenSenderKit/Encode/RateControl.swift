@@ -39,6 +39,7 @@ struct RateControl {
     let start: Int
     let floor: Int
     private(set) var bitrate: Int
+    var mode: TransmissionMode = .automatic
     private let fps: Double
     private var rtts: [Double] = []
     private var rttWasHigh = false
@@ -76,17 +77,17 @@ struct RateControl {
             rttHigh = rtt - (rtts.min() ?? rtt) > RateControl.queueingMs
         }
         let over = !s.receiverLimited && !s.fullFrame && s.sentBps > 0
-            && Double(s.buffered) * 8 / s.sentBps > RateControl.drainLimit
+            && Double(s.buffered) * 8 / s.sentBps > (mode == .lowLatency ? 0.04 : mode == .highFrameRate ? 0.09 : RateControl.drainLimit)
         // Cut again only while the backlog stays or grows
         let backlog = over && Double(s.buffered) >= Double(draining ?? 0) * RateControl.drainingShare
         draining = over ? s.buffered : nil
         // RTT alone must hold two seconds: Wi-Fi spikes pass
-        let queued = backlog || (rttHigh && rttWasHigh)
+        let queued = backlog || (rttHigh && (rttWasHigh || mode == .lowLatency))
         rttWasHigh = rttHigh
         let next: Int
         if queued {
             clear = 0
-            next = max(floor, Int(Double(bitrate) * RateControl.backoff))
+            next = max(floor, Int(Double(bitrate) * (mode == .highFrameRate ? 0.6 : RateControl.backoff)))
         } else if over {
             clear = 0
             return nil

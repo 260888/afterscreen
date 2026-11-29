@@ -2,14 +2,16 @@ import AfterscreenCore
 import AppKit
 import SwiftUI
 
+private typealias PackagedState<Value> = SwiftUI.State<Value>
+
 /// Receiver settings window content; SwiftUI as of macOS 10.15
 struct ReceiverSettingsView: View {
     @ObservedObject var settings: ReceiverSettings
     let pairings: PairingStoring
     /// Re-read after a removal; the keychain posts no change
-    @State private var paired: [(id: String, name: String)] = []
+    @PackagedState private var paired: [(id: String, name: String)] = []
     /// Re-read as screens come and go
-    @State private var displays: [ReceiverDisplay] = []
+    @PackagedState private var displays: [ReceiverDisplay] = []
 
     /// Automatic is the empty key
     private var displayChoice: Binding<String> {
@@ -25,6 +27,9 @@ struct ReceiverSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Picker(L10n.t("Language", "언어"), selection: $settings.language) {
+                ForEach(Language.allCases, id: \.self) { Text(L10n.name($0)).tag($0) }
+            }
             Toggle(L10n.t("Open at login", "로그인 시 열기"), isOn: Binding(get: { settings.launchAtLogin }, set: { settings.launchAtLogin = $0 }))
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.t("Accept connections over", "받을 연결")).font(.headline)
@@ -55,24 +60,24 @@ struct ReceiverSettingsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.t("Show on", "표시할 화면")).font(.headline)
                 Picker("", selection: displayChoice) {
-                    Text(L10n.t("Automatic: \(ComputerName.current)'s own screen first", "자동: \(ComputerName.current) 자체 화면 우선")).tag("")
+                    Text(L10n.tf("Automatic: %@'s own screen first", ["\(ComputerName.current)"], "Automatic: \(ComputerName.current)'s own screen first", "자동: \(ComputerName.current) 자체 화면 우선")).tag("")
                     ForEach(displays, id: \.key) { d in
                         // Verbatim: no thousands separators
                         Text(verbatim: "\(d.name) · \(d.pixels.width)×\(d.pixels.height)").tag(d.key)
                     }
                     if let missing = chosenMissing {
-                        Text(L10n.t("\(missing.name) (not connected)", "\(missing.name) (연결 안 됨)")).tag(missing.key)
+                        Text(L10n.tf("%@ (not connected)", ["\(missing.name)"], "\(missing.name) (not connected)", "\(missing.name) (연결 안 됨)")).tag(missing.key)
                     }
                 }
                 .labelsHidden()
                 .frame(width: 340)
                 if let missing = chosenMissing {
-                    Text(L10n.t("\(missing.name) is not connected, so the screen is picked automatically.",
+                    Text(L10n.tf("%@ is not connected, so the screen is picked automatically.", ["\(missing.name)"], "\(missing.name) is not connected, so the screen is picked automatically.",
                                 "\(missing.name)이(가) 연결돼 있지 않아 자동으로 고릅니다."))
                         .font(.caption).foregroundColor(.orange).fixedSize(horizontal: false, vertical: true)
                 }
                 Toggle(L10n.t("Switch the screen to its 1:1 resolution while streaming", "스트리밍 중에는 화면을 패널 1:1 해상도로 전환"), isOn: $settings.matchPanelMode)
-                Text(L10n.t("A scaled resolution resamples the stream twice and blurs it. Windows on \(ComputerName.current) may move when it switches back. Applies from the next connection.",
+                Text(L10n.tf("A scaled resolution resamples the stream twice and blurs it. Windows on %@ may move when it switches back. Applies from the next connection.", ["\(ComputerName.current)"], "A scaled resolution resamples the stream twice and blurs it. Windows on \(ComputerName.current) may move when it switches back. Applies from the next connection.",
                             "스케일된 해상도에서는 스트림이 두 번 리샘플링돼 흐려집니다. 되돌릴 때 \(ComputerName.current)의 창 위치가 바뀔 수 있습니다. 다음 연결부터 적용됩니다."))
                     .font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -83,7 +88,7 @@ struct ReceiverSettingsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.t("Show the stream", "스트림 표시 방식")).font(.headline)
                 Picker("", selection: $settings.presentation) {
-                    Text(L10n.t("A desktop of its own (Control-arrow switches to \(ComputerName.current)'s)",
+                    Text(L10n.tf("A desktop of its own (Control-arrow switches to %@'s)", ["\(ComputerName.current)"], "A desktop of its own (Control-arrow switches to \(ComputerName.current)'s)",
                                 "별도 데스크톱 (Control + 화살표로 \(ComputerName.current) 데스크톱과 전환)"))
                         .tag(ReceiverSettings.Presentation.space)
                     Text(L10n.t("Cover the whole screen, menu bar and Dock included", "화면 전체 덮기 (메뉴 막대와 Dock 포함)"))
@@ -108,12 +113,12 @@ struct ReceiverSettingsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.t("Display with no sender", "송신기가 없을 때 화면")).font(.headline)
                 Picker("", selection: $settings.onDisconnect) {
-                    Text(L10n.t("Show \(ComputerName.current)'s desktop", "\(ComputerName.current) 데스크톱 보기")).tag(ReceiverSettings.OnDisconnect.showDesktop)
+                    Text(L10n.tf("Show %@'s desktop", ["\(ComputerName.current)"], "Show \(ComputerName.current)'s desktop", "\(ComputerName.current) 데스크톱 보기")).tag(ReceiverSettings.OnDisconnect.showDesktop)
                     Text(L10n.t("Turn the display off", "화면 끄기")).tag(ReceiverSettings.OnDisconnect.sleepDisplay)
                 }
                 .pickerStyle(RadioGroupPickerStyle())
                 .labelsHidden()
-                Text(L10n.t("Stopping on \(ComputerName.current) (Esc twice) always shows the desktop.",
+                Text(L10n.tf("Stopping on %@ (Esc twice) always shows the desktop.", ["\(ComputerName.current)"], "Stopping on \(ComputerName.current) (Esc twice) always shows the desktop.",
                             "\(ComputerName.current)에서 중지하면(Esc 두 번) 항상 데스크톱이 보입니다."))
                     .font(.caption).foregroundColor(.secondary)
                 Text(L10n.t("To sleep or shut down the receiver, choose it in the sender's settings. That setting comes first.",
@@ -131,8 +136,8 @@ struct ReceiverSettingsView: View {
 /// Until given, such a request sleeps this Mac
 private struct ShutdownPermission: View {
     /// nil until read on appear: each read asks TCC
-    @State private var status: OSStatus?
-    @State private var asking = false
+    @PackagedState private var status: OSStatus?
+    @PackagedState private var asking = false
 
     private var denied: Bool { status == OSStatus(errAEEventNotPermitted) }
 
@@ -172,7 +177,7 @@ private struct ShutdownPermission: View {
             return L10n.t("Turn on loginwindow for Afterscreen Receiver under Automation; the button opens it.",
                           "자동화 항목에서 Afterscreen Receiver의 loginwindow를 켜세요. 버튼을 누르면 그 화면이 열립니다.")
         }
-        return L10n.t("Chosen on the sender, in its settings. Until allowed here, the request puts \(ComputerName.current) to sleep.",
+        return L10n.tf("Chosen on the sender, in its settings. Until allowed here, the request puts %@ to sleep.", ["\(ComputerName.current)"], "Chosen on the sender, in its settings. Until allowed here, the request puts \(ComputerName.current) to sleep.",
                       "송신기 설정에서 선택합니다. 여기서 허용하기 전에는 요청이 오면 \(ComputerName.current)을(를) 잠자기로 전환합니다.")
     }
 

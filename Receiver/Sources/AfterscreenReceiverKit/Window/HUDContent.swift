@@ -90,7 +90,7 @@ struct HUDContent: Equatable {
         if let s = s {
             summary.append(Format.gbps(bytesPerSecond: s.throughputBitsPerSecond / 8))
             if let ms = s.latencyMs { summary.append(StatValue.latency(ms)) }
-            if let score = s.cableScore { summary.append(L10n.t("quality \(score)", "품질 \(score)")) }
+            if let score = s.cableScore { summary.append(L10n.tf("quality %@", ["\(score)"], "quality \(score)", "품질 \(score)")) }
         }
 
         return HUDContent(

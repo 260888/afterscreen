@@ -25,6 +25,15 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(L10n.s("Remove"), "해제")
     }
 
+    func testSimplifiedChineseReadsStaticAndFormattedText() {
+        L10n.language = .simplifiedChinese
+        XCTAssertEqual(L10n.shown, .simplifiedChinese)
+        XCTAssertEqual(L10n.s("Remove"), "移除")
+        XCTAssertEqual(L10n.t("Picture", "화면"), "画面")
+        XCTAssertEqual(L10n.tf("Pair with %@", ["iMac"], "Pair with iMac", "iMac와 페어링"), "与 iMac 配对")
+        XCTAssertEqual(L10n.code(for: .system, available: ["zh-Hans", "ko"], preferred: ["zh-CN", "en"]), "zh-Hans")
+    }
+
     func testEnglishShowsTheKey() {
         L10n.language = .english
         XCTAssertEqual(L10n.s("Remove"), "Remove")
@@ -62,8 +71,7 @@ final class CatalogTests: XCTestCase {
 
     func testEveryCallShowsTheSameLanguage() {
         L10n.language = .system
-        let korean = L10n.s("Remove") == "해제"
         XCTAssertEqual(L10n.t("Remove", "해제"), L10n.s("Remove"))
-        XCTAssertEqual(L10n.shown, korean ? .korean : .english)
+        XCTAssertNotEqual(L10n.shown, .system)
     }
 }

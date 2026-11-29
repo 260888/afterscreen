@@ -47,12 +47,12 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
     private let cablePairingLimiter = PairingLimiter()
     private let codeWindow = PairingCodeWindow()
     /// Both languages: the menu shows the one current then
-    private var lastSummary = (english: "No session yet", korean: "아직 연결한 적 없음")
-    private var stateLine = (english: "Starting…", korean: "시작하는 중…")
+    private var lastSummary: () -> String = { L10n.t("No session yet", "아직 연결한 적 없음") }
+    private var stateLine: () -> String = { L10n.t("Starting…", "시작하는 중…") }
 
     /// Logged in English for scripts waiting on it
-    private func state(_ english: String, _ korean: String) {
-        stateLine = (english, korean)
+    private func state(_ english: String, localized: @escaping () -> String) {
+        stateLine = localized
         FileHandle.standardError.write(Data("[receiver] \(english)\n".utf8))
     }
     private var startedAt: Date?
@@ -115,7 +115,7 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             .sink { [weak self] _ in self?.sendOptions() }
             .store(in: &cancellables)
         guard screen != nil else {
-            state("Metal is unavailable on \(ComputerName.current)", "\(ComputerName.current)에서는 Metal을 쓸 수 없습니다")
+            state("Metal is unavailable on \(ComputerName.current)") { L10n.tf("Metal is unavailable on %@", ["\(ComputerName.current)"], "Metal is unavailable on \(ComputerName.current)", "\(ComputerName.current)에서는 Metal을 쓸 수 없습니다") }
             return
         }
         do {
@@ -124,10 +124,10 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             listener.start()
             self.listener = listener
             publish(port: listener.port, name: name)
-            state("Waiting for a sender", "송신기를 기다리는 중")
+            state("Waiting for a sender") { L10n.t("Waiting for a sender", "송신기를 기다리는 중") }
             watchScreens()
         } catch {
-            state("Cannot listen: \(error)", "연결을 받을 수 없습니다: \(error)")
+            state("Cannot listen: \(error)") { L10n.tf("Cannot listen: %@", ["\(error)"], "Cannot listen: \(error)", "연결을 받을 수 없습니다: \(error)") }
         }
     }
 
@@ -243,7 +243,7 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             if ProcessInfo.processInfo.environment["AFTERSCREEN_LOG_PAIRING_CODE"] != nil {
                 FileHandle.standardError.write(Data("[receiver] Pairing code \(code)\n".utf8))
             }
-            self.state("Pairing with \(sender)", "\(sender)와(과) 페어링 중")
+            self.state("Pairing with \(sender)") { L10n.tf("Pairing with %@", [sender], "Pairing with \(sender)", "\(sender)와(과) 페어링 중") }
             self.codeWindow.show(code: code, sender: sender, on: display?.screen)
         }
         let session = ReceiverSession(connection: connection, hardware: welcome(for: display), display: screen, auth: auth)
@@ -269,7 +269,7 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             FileHandle.standardError.write(Data("[receiver] Handed over to \(LinkLabel.name(link))\n".utf8))
         }
         session.onPeer = { [weak self] hello in
-            self?.state("Streaming from \(hello.name)", "\(hello.name)에서 스트리밍 중")
+            self?.state("Streaming from \(hello.name)") { L10n.tf("Streaming from %@", [hello.name], "Streaming from \(hello.name)", "\(hello.name)에서 스트리밍 중") }
             self?.showStatus(link: link)
             self?.sendOptions()
         }
@@ -291,8 +291,8 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             guard self.session === session else { return }
             let duration = self.startedAt.map { Int(Date().timeIntervalSince($0)) } ?? 0
             let peer = session?.peer?.name
-            self.lastSummary = ("Last session: \(peer ?? "sender"), \(duration / 60)m \(duration % 60)s — \(reason)",
-                                "마지막 연결: \(peer ?? "송신기"), \(duration / 60)분 \(duration % 60)초 — \(reason)")
+            self.lastSummary = { L10n.tf("Last session: %@, %@m %@s — %@", [peer ?? L10n.t("Sender", "송신기"), "\(duration / 60)", "\(duration % 60)", reason], "Last session: \(peer ?? "sender"), \(duration / 60)m \(duration % 60)s — \(reason)",
+                                "마지막 연결: \(peer ?? "송신기"), \(duration / 60)분 \(duration % 60)초 — \(reason)") }
             self.apply(AfterSession.action(streamed: session?.config.map { !$0.test } ?? false,
                                            relinking: (session?.relinking ?? false) || self.reopening,
                                            stoppedHere: self.stoppedHere, request: session?.powerRequest, onDisconnect: self.settings.onDisconnect))
@@ -307,12 +307,12 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
                 }
             }
             self.session = nil
-            self.state("Waiting for a sender", "송신기를 기다리는 중")
+            self.state("Waiting for a sender") { L10n.t("Waiting for a sender", "송신기를 기다리는 중") }
             self.showStatus(link: nil)
         }
         self.session = session
         startedAt = Date()
-        state("Connecting…", "연결하는 중…")
+        state("Connecting…") { L10n.t("Connecting…", "연결하는 중…") }
         session.start()
     }
 
@@ -365,7 +365,7 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             item.isEnabled = false
             menu.addItem(item)
         }
-        info("Afterscreen Receiver — \(L10n.t(stateLine.english, stateLine.korean))")
+        info("Afterscreen — \(stateLine())")
         menu.addItem(.separator())
         let display = target()
         let hardware = welcome(for: display)
@@ -374,9 +374,9 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
         info("GPU \(hardware.gpuNames.joined(separator: ", "))")
         let yes = L10n.t("yes", "지원"), no = L10n.t("no", "미지원")
         info(L10n.t("Hardware decode", "하드웨어 디코딩") + ": BC7 · HEVC \(hardware.hevcDecode ? yes : no) · Main10 \(hardware.hevcMain10Decode ? yes : no) · H.264 \(hardware.h264Decode ? yes : no)")
-        info(L10n.t("Listening on port \(listener?.port ?? 0)", "포트 \(listener?.port ?? 0)에서 대기 중"))
+        info(L10n.tf("Listening on port %@", ["\(listener?.port ?? 0)"], "Listening on port \(listener?.port ?? 0)", "포트 \(listener?.port ?? 0)에서 대기 중"))
         menu.addItem(.separator())
-        info(L10n.t(lastSummary.english, lastSummary.korean))
+        info(lastSummary())
         info(L10n.t("While streaming: ⌥⌘I toggles the HUD, Esc twice stops", "스트리밍 중: ⌥⌘I로 정보 표시, Esc 두 번으로 중지"))
         menu.addItem(.separator())
         if session != nil {
@@ -398,7 +398,7 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
         }
         stoppedHere = true
         // Power-off over the live stream; bye at black
-        let stop = { session.stop(reason: L10n.t("Stopped on \(ComputerName.current)", "\(ComputerName.current)에서 연결을 끊었습니다"), pause: true) }
+        let stop = { session.stop(reason: L10n.tf("Stopped on %@", ["\(ComputerName.current)"], "Stopped on \(ComputerName.current)", "\(ComputerName.current)에서 연결을 끊었습니다"), pause: true) }
         guard let screen = screen else { return stop() }
         screen.powerOff(done: stop)
     }
@@ -422,6 +422,7 @@ public final class ReceiverAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
             window.center()
             settingsWindow = window
         }
+        settingsWindow?.title = ReceiverAppDelegate.settingsTitle
         settingsWindow?.level = overStream ? NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2) : .normal
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)

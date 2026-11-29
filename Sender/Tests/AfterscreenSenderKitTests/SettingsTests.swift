@@ -152,7 +152,7 @@ final class SenderSettingsTests: XCTestCase {
         XCTAssertEqual(again.deband, .normal)
         again.deband = .strong
         XCTAssertEqual(SenderSettings(defaults: defaults).deband, .strong)
-        XCTAssertEqual(again.streamResolution, .auto)
+        XCTAssertEqual(again.streamResolution, .panel)
         again.streamResolution = .reduced
         XCTAssertEqual(SenderSettings(defaults: defaults).streamResolution, .reduced)
         XCTAssertEqual(again.displayRole, .extend)

@@ -18,6 +18,20 @@ final class RateControlTests: XCTestCase {
         XCTAssertEqual(c.update(backlog(1_570_000)), 27_440_000, "a 2% shrink is a full buffer's jitter")
     }
 
+    func testModeControlsWhenAndHowFarBitrateFalls() {
+        var automatic = RateControl(start: 80_000_000, fps: 60)
+        var highRate = automatic
+        highRate.mode = .highFrameRate
+        var lowLatency = automatic
+        lowLatency.mode = .lowLatency
+
+        XCTAssertNil(automatic.update(backlog(300_000))) // 60 ms
+        XCTAssertNil(highRate.update(backlog(300_000)))
+        XCTAssertEqual(lowLatency.update(backlog(300_000)), 56_000_000)
+        XCTAssertEqual(highRate.update(backlog(500_000)), 48_000_000) // 100 ms
+        XCTAssertNil(automatic.update(backlog(500_000)))
+    }
+
     func testAWholeScreenFrameIsABurstNotAQueue() {
         var c = RateControl(start: 80_000_000, fps: 60)
         var refresh = backlog(3_000_000)

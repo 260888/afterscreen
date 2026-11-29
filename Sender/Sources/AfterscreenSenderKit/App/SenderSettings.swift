@@ -36,7 +36,7 @@ public enum DisplayRole: String, CaseIterable, Identifiable {
     }
 
     public static func help(mac: String, receiver: String) -> String {
-        L10n.t("Extend: \(receiver) is a display of its own. Mirror: it shows \(mac)'s main display; black bars fill the rest when the shapes differ",
+        L10n.tf("Extend: %@ is a display of its own. Mirror: it shows %@'s main display; black bars fill the rest when the shapes differ", ["\(receiver)", "\(mac)"], "Extend: \(receiver) is a display of its own. Mirror: it shows \(mac)'s main display; black bars fill the rest when the shapes differ",
                "확장: \(receiver) 화면이 별도의 디스플레이가 됩니다. 복제: \(mac)의 주 디스플레이를 그대로 보여 주고, 화면 비율이 다르면 남는 곳은 검게 둡니다")
     }
 }
@@ -55,7 +55,7 @@ extension ReceiverPower {
     var request: ReceiverPower? { self == .keepOn ? nil : self }
 
     public static func help(mac: String) -> String {
-        L10n.t("Applies when you click Disconnect, quit Afterscreen or shut down \(mac). A restart, log out, sleep or dropped link leaves the receiver on. A receiver of this version or later follows it when paired or on a Thunderbolt or USB cable. Shutting down needs Allow… in the receiver's settings; until then the receiver sleeps",
+        L10n.tf("Applies when you click Disconnect, quit Afterscreen or shut down %@. A restart, log out, sleep or dropped link leaves the receiver on. A receiver of this version or later follows it when paired or on a Thunderbolt or USB cable. Shutting down needs Allow… in the receiver's settings; until then the receiver sleeps", ["\(mac)"], "Applies when you click Disconnect, quit Afterscreen or shut down \(mac). A restart, log out, sleep or dropped link leaves the receiver on. A receiver of this version or later follows it when paired or on a Thunderbolt or USB cable. Shutting down needs Allow… in the receiver's settings; until then the receiver sleeps",
                "연결 끊기를 누를 때, Afterscreen을 종료할 때, \(mac)을(를) 시스템 종료할 때 적용됩니다. 재시동, 로그아웃, 잠자기, 링크 끊김에는 수신기를 켜 둡니다. 이 버전 이상의 수신기는 페어링됐거나 Thunderbolt·USB 케이블로 연결됐을 때 따릅니다. 시스템 종료는 수신기 설정의 허용… 버튼으로 허락해야 하며, 그 전에는 잠자기로 대신합니다")
     }
 }
@@ -73,7 +73,7 @@ public enum MirrorFit: String, CaseIterable, Identifiable {
     }
 
     public static func help(mac: String, receiver: String) -> String {
-        L10n.t("\(mac): it keeps its resolution and \(receiver) shows black bars where the shapes differ. \(receiver): the desktop takes its shape and resolution, sharp and edge to edge there; \(mac) shows it with bars",
+        L10n.tf("%@: it keeps its resolution and %@ shows black bars where the shapes differ. %@: the desktop takes its shape and resolution, sharp and edge to edge there; %@ shows it with bars", ["\(mac)", "\(receiver)", "\(receiver)", "\(mac)"], "\(mac): it keeps its resolution and \(receiver) shows black bars where the shapes differ. \(receiver): the desktop takes its shape and resolution, sharp and edge to edge there; \(mac) shows it with bars",
                "\(mac): 해상도를 그대로 두고, 비율이 다르면 \(receiver)에 검은 여백이 생깁니다. \(receiver): 데스크톱을 그 비율과 해상도로 바꿔 꽉 차고 선명하게 보이고, \(mac) 화면에 여백이 생깁니다")
     }
 }
@@ -192,6 +192,9 @@ public final class SenderSettings: ObservableObject {
         didSet { defaults.set(sound, forKey: Key.sound) }
     }
     /// Smoothing of 8-bit steps on the receiver
+    @Published public var transmissionMode: TransmissionMode {
+        didSet { defaults.set(transmissionMode.rawValue, forKey: "transmissionMode") }
+    }
     @Published public var deband: Deband {
         didSet { defaults.set(Int(deband.rawValue), forKey: Key.deband) }
     }
@@ -288,8 +291,9 @@ public final class SenderSettings: ObservableObject {
         menuBarStats = defaults.bool(forKey: Key.menuBarStats)
         checksUpdates = defaults.object(forKey: Key.checksUpdates) as? Bool ?? true
         sound = defaults.object(forKey: Key.sound) as? Bool ?? true
-        streamResolution = defaults.enumValue(forKey: Key.streamResolution, default: .auto)
+        streamResolution = defaults.enumValue(forKey: Key.streamResolution, default: .panel)
         highRefresh = defaults.bool(forKey: Key.highRefresh)
+        transmissionMode = defaults.enumValue(forKey: "transmissionMode", default: .automatic)
         deband = (defaults.object(forKey: Key.deband) as? Int).flatMap { UInt8(exactly: $0) }.flatMap(Deband.init(rawValue:)) ?? .normal
         brightnessFollows = defaults.object(forKey: Key.brightnessFollows) as? Bool ?? true
         receiverBrightness = defaults.object(forKey: Key.receiverBrightness) as? Double ?? 0.5

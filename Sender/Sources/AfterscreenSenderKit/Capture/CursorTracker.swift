@@ -16,6 +16,36 @@ struct CursorPollRate {
     }
 }
 
+/// Two back-and-forth motions, counted from horizontal direction changes.
+struct ScreenShake {
+    private var extreme: CGPoint?
+    private var anchorY: CGFloat = 0
+    private var direction: CGFloat = 0
+    private var strokes = 0
+
+    mutating func observe(_ point: CGPoint, dragging: Bool) -> Bool {
+        guard !dragging, let extreme = extreme, abs(point.y - anchorY) <= 28 else {
+            self.extreme = point
+            anchorY = point.y
+            direction = 0
+            strokes = 0
+            return false
+        }
+        let dx = point.x - extreme.x
+        if dx * direction > 0 {
+            self.extreme = point
+            return false
+        }
+        guard abs(dx) >= 24 else { return false }
+        self.extreme = point
+        direction = dx > 0 ? 1 : -1
+        strokes += 1
+        guard strokes == 4 else { return false }
+        self = ScreenShake()
+        return true
+    }
+}
+
 /// Polls pointer position and image changes for one display
 final class CursorTracker {
     var onPosition: ((Float, Float, Bool) -> Void)?
@@ -23,6 +53,9 @@ final class CursorTracker {
 
     private let displayID: CGDirectDisplayID
     private let crop: CGRect?
+    private let switchesScreens: Bool
+    private var shake = ScreenShake()
+    private var lastGlobalPosition: CGPoint?
     private var timer: DispatchSourceTimer?
     private var rate = CursorPollRate()
     private var lastPosition: (Float, Float, Bool)?
@@ -30,9 +63,10 @@ final class CursorTracker {
     private var lastSeed: Int32?
 
     /// `crop`: display points the stream shows; nil for all
-    init(displayID: CGDirectDisplayID, crop: CGRect? = nil) {
+    init(displayID: CGDirectDisplayID, crop: CGRect? = nil, switchesScreens: Bool = false) {
         self.displayID = displayID
         self.crop = crop
+        self.switchesScreens = switchesScreens
     }
 
     /// Global points the stream shows
@@ -109,6 +143,13 @@ final class CursorTracker {
 
     private func poll() {
         guard let location = CGEvent(source: nil)?.location else { return }
+        let changedGlobally = lastGlobalPosition != location
+        lastGlobalPosition = location
+        if switchesScreens {
+            let dragging = NSEvent.pressedMouseButtons != 0
+            if shake.observe(location, dragging: dragging),
+               switchScreen(from: location) { return }
+        }
         let p = CursorTracker.normalize(point: location, displayBounds: CursorTracker.area(display: CGDisplayBounds(displayID), crop: crop))
         let moved = lastPosition.map { CursorTracker.isMove(from: $0, to: p) } ?? true
         if moved {
@@ -116,9 +157,27 @@ final class CursorTracker {
             onPosition?(p.x, p.y, p.visible)
         }
         let before = rate.interval
-        rate.observe(moved: moved)
+        rate.observe(moved: moved || (switchesScreens && changedGlobally))
         if rate.interval != before, let timer = timer { schedule(timer) }
         if p.visible { pollImage() }
+    }
+
+    private func switchScreen(from point: CGPoint) -> Bool {
+        let extended = CGDisplayBounds(displayID)
+        let localDisplays = NSScreen.screens.compactMap {
+            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        }.filter { $0 != displayID }
+        guard let localID = localDisplays.first(where: { CGDisplayIsBuiltin($0) != 0 }) ?? localDisplays.first else { return false }
+        let local = CGDisplayBounds(localID)
+        let onExtension = extended.contains(point)
+        guard onExtension || local.contains(point) else { return false }
+        let source = onExtension ? extended : local
+        let target = onExtension ? local : extended
+        guard source.width > 0, source.height > 0, target.width > 0, target.height > 0 else { return false }
+        let x = (point.x - source.minX) / source.width
+        let y = (point.y - source.minY) / source.height
+        return CGWarpMouseCursorPosition(CGPoint(x: target.minX + max(0.05, min(0.95, x)) * target.width,
+                                                y: target.minY + max(0.05, min(0.95, y)) * target.height)) == .success
     }
 
     private func pollImage() {

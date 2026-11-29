@@ -32,7 +32,7 @@ final class PairingCodeWindow {
         let digits = code.count == 6 ? "\(code.prefix(3)) \(code.suffix(3))" : code
         // Mac named once, in the title; then where to type
         let rows: [(String, NSFont)] = [
-            (L10n.t("\(sender) wants to use \(ComputerName.current)", "\(sender)에서 \(ComputerName.current)에 연결하려고 합니다"), .systemFont(ofSize: 20, weight: .semibold)),
+            (L10n.tf("%@ wants to use %@", ["\(sender)", "\(ComputerName.current)"], "\(sender) wants to use \(ComputerName.current)", "\(sender)에서 \(ComputerName.current)에 연결하려고 합니다"), .systemFont(ofSize: 20, weight: .semibold)),
             (digits, .monospacedDigitSystemFont(ofSize: 72, weight: .bold)),
             // The sender opens its code boxes by itself
             (L10n.t("Type this code into the boxes now open on that Mac", "그 Mac에 뜬 입력 칸에 이 코드를 입력하세요"), .systemFont(ofSize: 16)),
