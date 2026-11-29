@@ -7,12 +7,12 @@
 
 ### 下载与安装
 
-前往 [GitHub Releases](https://github.com/260888/afterscreen/releases)，在版本下方的 **Assets** 选对应的安装包。
+按设备选择对应的 ZIP 安装包。
 
 | 安装到 | 下载文件 | 系统要求 |
 | --- | --- | --- |
-| Apple Silicon MacBook 等发送设备 | `Afterscreen-MacBook-Pro-Sender.zip` | macOS 14 或更新版本 |
-| 作为屏幕的 Intel iMac | `Afterscreen-Catalina-iMac-Receiver.zip` | macOS 10.15 Catalina 或更新版本 |
+| Apple Silicon MacBook 等发送设备 | [下载 Afterscreen-MacBook-Pro-Sender.zip](https://raw.githubusercontent.com/260888/afterscreen/downloads/Afterscreen-MacBook-Pro-Sender.zip) | macOS 14 或更新版本 |
+| 作为屏幕的 Intel iMac | [下载 Afterscreen-Catalina-iMac-Receiver.zip](https://raw.githubusercontent.com/260888/afterscreen/downloads/Afterscreen-Catalina-iMac-Receiver.zip) | macOS 10.15 Catalina 或更新版本 |
 
 1. 分别解压，把 App 拖进各自电脑的「应用程序」。
 2. 先打开 iMac 接收端，再打开 MacBook 发送端并允许录屏及本地网络访问。两端可加入同一个 Wi-Fi，也可以使用支持的有线连接。
