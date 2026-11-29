@@ -114,7 +114,9 @@ public final class SenderSession {
     private var pendingWelcome: Welcome?
     private var pendingPair: (session: SymmetricKey, key: Data, transcript: Pairing.Transcript)?
     private let purpose: Purpose
-    private let link: LinkKind?
+    private var link: LinkKind?
+
+    func updatePreferredLink(_ link: LinkKind?) { self.link = link }
     private var route: Route?
     /// Other links' routes, tried when all chosen-link routes fail
     private var fallback: [Route] = []
@@ -373,6 +375,7 @@ public final class SenderSession {
         RoutePlanner.routes(to: target) { [weak self] routes in
             DispatchQueue.main.async {
                 guard let self = self, !self.ended else { return }
+                let routes = RoutePlanner.lockedRoutes(routes, prefer: self.link)
                 let chosen = RoutePlanner.select(routes, prefer: self.link)
                 guard !chosen.routes.isEmpty else { return self.end(L10n.tf("No Thunderbolt, USB, Ethernet or Wi-Fi route to %@", ["\(self.target.name)"], "No Thunderbolt, USB, Ethernet or Wi-Fi route to \(self.target.name)",
                                                                                   "\(self.target.name)까지 Thunderbolt, USB, 이더넷, Wi-Fi 경로가 없습니다")) }
@@ -843,11 +846,10 @@ public final class SenderSession {
     private func seekResume(wait: TimeInterval) {
         guard let h = handoff, h.resume, h.connection == nil, !ended else { return }
         RoutePlanner.routes(to: target, wait: wait) { [weak self] routes in
-            // Links still down would only time out
-            let alive = routes.filter { Interfaces.isActive($0.interface) != false }
-            let ordered = alive.filter { $0.interface == h.lost } + alive.filter { $0.interface != h.lost }
             DispatchQueue.main.async {
                 guard let self = self, self.handoff?.nonce == h.nonce, self.handoff?.attempt == h.attempt else { return }
+                let alive = RoutePlanner.lockedRoutes(routes, prefer: self.link).filter { Interfaces.isActive($0.interface) != false }
+                let ordered = alive.filter { $0.interface == h.lost } + alive.filter { $0.interface != h.lost }
                 self.connectHandoff(ordered)
             }
         }

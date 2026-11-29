@@ -184,7 +184,7 @@ final class CursorNormalizeTests: XCTestCase {
 
     func testAutoConnectJudgesTheLinkThatAnswers() {
         XCTAssertEqual(AppModel.route(pinned: .thunderbolt, answering: [.thunderbolt, .wifi]), .thunderbolt)
-        XCTAssertEqual(AppModel.route(pinned: .thunderbolt, answering: [.wifi]), .wifi, "pinned cable unplugged: Wi-Fi carries it")
+        XCTAssertNil(AppModel.route(pinned: .thunderbolt, answering: [.wifi]), "a locked cable never falls back to Wi-Fi")
         XCTAssertEqual(AppModel.route(pinned: nil, answering: [.usb, .wifi]), .usb)
         XCTAssertNil(AppModel.route(pinned: .wifi, answering: nil))
     }

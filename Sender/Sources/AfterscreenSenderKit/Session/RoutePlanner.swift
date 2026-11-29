@@ -81,6 +81,14 @@ public enum RoutePlanner {
         current.flatMap { priority.firstIndex(of: $0) }.map { $0 > 0 } ?? false
     }
 
+    static func locksWiredLink(_ kind: LinkKind?) -> Bool {
+        kind == .ethernet || kind == .usb || kind == .thunderbolt
+    }
+
+    static func lockedRoutes(_ routes: [Route], prefer: LinkKind?) -> [Route] {
+        locksWiredLink(prefer) ? routes.filter { $0.kind == prefer } : routes
+    }
+
     /// Routes over the chosen link
     /// nil or link gone: all routes, fastest first
     public static func select(_ routes: [Route], prefer: LinkKind?) -> (routes: [Route], fellBack: Bool) {

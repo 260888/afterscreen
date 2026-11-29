@@ -264,6 +264,7 @@ public final class AppModel: ObservableObject {
     /// A chosen link: the session moves, seamless if possible
     public func setLink(_ link: LinkKind?) {
         settings.link = link
+        if !isTesting { session?.updatePreferredLink(link) }
         guard let link = link else { return considerFasterLink() }
         guard let session = session, !isTesting, !session.isClosing, !session.isHandingOver,
               let receiver = receivers.first(where: { $0.name == activeReceiver }), snapshot.link != link else { return }
@@ -547,9 +548,10 @@ public final class AppModel: ObservableObject {
     /// Else each retry puts a code on that iMac's screen
     private func considerAutoConnect() {
         guard session == nil, !screensAsleep, CGPreflightScreenCaptureAccess(),
-              let receiver = auto.target(in: receivers, last: settings.lastReceiver, enabled: settings.autoConnect),
-              AppModel.connectsWithoutCode(paired: isPaired(receiver),
-                                           route: AppModel.route(pinned: settings.link, answering: links[receiver.name])) else { return }
+              let receiver = auto.target(in: receivers, last: settings.lastReceiver, enabled: settings.autoConnect) else { return }
+        let route = AppModel.route(pinned: settings.link, answering: links[receiver.name])
+        guard (!RoutePlanner.locksWiredLink(settings.link) || route != nil),
+              AppModel.connectsWithoutCode(paired: isPaired(receiver), route: route) else { return }
         start(receiver, manual: false)
     }
 
@@ -566,6 +568,7 @@ public final class AppModel: ObservableObject {
     /// A session's link: the pinned one if it answers
     static func route(pinned: LinkKind?, answering: [LinkKind]?) -> LinkKind? {
         if let pinned = pinned, answering?.contains(pinned) == true { return pinned }
+        if RoutePlanner.locksWiredLink(pinned) { return nil }
         return answering?.first
     }
 
