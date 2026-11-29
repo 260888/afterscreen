@@ -1,4 +1,0 @@
-"NSLocalNetworkUsageDescription" = "Afterscreen 通过雷雳、USB、以太网或 Wi-Fi 连接发送端和接收端。";
-"NSScreenCaptureUsageDescription" = "Afterscreen 采集虚拟显示器的画面，并在接收端显示。";
-"NSAudioCaptureUsageDescription" = "Afterscreen 在接收端播放此 Mac 的声音。";
-"NSAppleEventsUsageDescription" = "在设置中授权后，Afterscreen 接收端可以按发送端的请求关闭此 Mac。";
