@@ -21,6 +21,26 @@
 
 安装包使用临时签名。首次打开若被 macOS 拦下，可在系统设置中对该 App 选择「仍要打开」；Catalina 可按住 Control 点按 App，再选「打开」。更新后 macOS 可能要求重新授权录屏。
 
+## 推荐用网线直连
+
+想减少拖窗口或滚网页时的顿卡，建议优先用网线直连。MacBook Pro 接 **USB‑C 转千兆网口适配器**，用一根两头都是 RJ45 的 **Cat 5e 或 Cat 6 网线**连到 iMac 背面的网口。MacBook 的 Wi‑Fi 可以继续用来上网。
+
+![MacBook Pro 经 USB-C 千兆网口转接器和网线直连 iMac 的示意图](https://raw.githubusercontent.com/260888/afterscreen-cn/fae481026751e0907fd2a7ce6b9bdade459b50de/assets/ethernet-direct.png)
+
+### Wi‑Fi 和网线实测
+
+测试设备为 M5 Pro MacBook Pro 和 2013 年末 27 英寸 iMac。两条链路同时各测 30 次。
+
+| 网络往返延迟 | Wi‑Fi | 网线直连 |
+| --- | ---: | ---: |
+| 平均 | 24.7 ms | **1.6 ms** |
+| 最高 | 143.3 ms | **10.7 ms** |
+| 丢包 | 0 / 30 | 0 / 30 |
+
+这次网线协商在 **100 Mbps**，平均网络往返延迟仍低了约 **94%**。这些是 Ping 往返读数，屏幕上的操作延迟还包括采集、编码、解码与显示。通过 USB‑C 网口转接器连接时，软件有时会显示「USB」，画面仍可走网线。
+
+[English wired setup and test results](https://github.com/260888/afterscreen-cn#wired-ethernet-is-recommended)
+
 ### 改版功能
 
 - 两端新增简体中文，保留英语与韩语。发送端设置页和接收端菜单都显示改版署名。
