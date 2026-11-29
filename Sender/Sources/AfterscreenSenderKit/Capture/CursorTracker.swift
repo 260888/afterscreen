@@ -16,31 +16,37 @@ struct CursorPollRate {
     }
 }
 
-/// Two back-and-forth motions, counted from horizontal direction changes.
+/// Three back-and-forth motions, measured on the screen in millimeters.
 struct ScreenShake {
-    private var extreme: CGPoint?
-    private var anchorY: CGFloat = 0
+    private let validStroke: ClosedRange<CGFloat> = 20...50
+    private var origin: CGPoint?
+    private var extremeX: CGFloat = 0
     private var direction: CGFloat = 0
-    private var strokes = 0
+    private var completed = 0
 
-    mutating func observe(_ point: CGPoint, dragging: Bool) -> Bool {
-        guard !dragging, let extreme = extreme, abs(point.y - anchorY) <= 28 else {
-            self.extreme = point
-            anchorY = point.y
-            direction = 0
-            strokes = 0
+    mutating func observe(_ p: CGPoint, dragging: Bool) -> Bool {
+        guard !dragging, let origin = origin, abs(p.y - origin.y) <= 25 else {
+            self = ScreenShake()
+            origin = p
+            extremeX = p.x
             return false
         }
-        let dx = point.x - extreme.x
-        if dx * direction > 0 {
-            self.extreme = point
+
+        let dx = p.x - extremeX
+        if direction == 0 {
+            guard abs(dx) >= validStroke.lowerBound else { return false }
+            direction = dx > 0 ? 1 : -1
+        } else if dx * direction < 0 {
+            guard abs(dx) >= validStroke.lowerBound else { return false }
+            completed = validStroke.contains(abs(extremeX - origin.x)) ? completed + 1 : 0
+            self.origin = CGPoint(x: extremeX, y: p.y)
+            direction *= -1
+        }
+
+        extremeX = p.x
+        guard completed == 5, let origin = self.origin, validStroke.contains(abs(p.x - origin.x)) else {
             return false
         }
-        guard abs(dx) >= 24 else { return false }
-        self.extreme = point
-        direction = dx > 0 ? 1 : -1
-        strokes += 1
-        guard strokes == 4 else { return false }
         self = ScreenShake()
         return true
     }
@@ -55,6 +61,8 @@ final class CursorTracker {
     private let crop: CGRect?
     private let switchesScreens: Bool
     private var shake = ScreenShake()
+    private var shakeDisplay: CGDirectDisplayID?
+    private var millimetersPerPoint: CGFloat = 0
     private var lastGlobalPosition: CGPoint?
     private var timer: DispatchSourceTimer?
     private var rate = CursorPollRate()
@@ -147,7 +155,7 @@ final class CursorTracker {
         lastGlobalPosition = location
         if switchesScreens {
             let dragging = NSEvent.pressedMouseButtons != 0
-            if shake.observe(location, dragging: dragging),
+            if observeShake(at: location, dragging: dragging),
                switchScreen(from: location) { return }
         }
         let p = CursorTracker.normalize(point: location, displayBounds: CursorTracker.area(display: CGDisplayBounds(displayID), crop: crop))
@@ -160,6 +168,26 @@ final class CursorTracker {
         rate.observe(moved: moved || (switchesScreens && changedGlobally))
         if rate.interval != before, let timer = timer { schedule(timer) }
         if p.visible { pollImage() }
+    }
+
+    private func observeShake(at location: CGPoint, dragging: Bool) -> Bool {
+        if let id = shakeDisplay, CGDisplayBounds(id).contains(location) {
+            guard millimetersPerPoint > 0 else { return false }
+        } else {
+            shake = ScreenShake()
+            var id: CGDirectDisplayID = 0
+            var count: UInt32 = 0
+            guard CGGetDisplaysWithPoint(location, 1, &id, &count) == .success, count == 1 else {
+                shakeDisplay = nil
+                return false
+            }
+            shakeDisplay = id
+            let width = CGDisplayBounds(id).width
+            millimetersPerPoint = width > 0 ? CGDisplayScreenSize(id).width / width : 0
+            guard millimetersPerPoint > 0 else { return false }
+        }
+        return shake.observe(CGPoint(x: location.x * millimetersPerPoint, y: location.y * millimetersPerPoint),
+                             dragging: dragging)
     }
 
     private func switchScreen(from point: CGPoint) -> Bool {

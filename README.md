@@ -26,14 +26,16 @@
 - 两端新增简体中文，保留英语与韩语。发送端设置页和接收端菜单都显示改版署名。
 - 自动、高帧率和低延迟模式。Wi-Fi 低延迟模式在重新连接时把动态视频层限制在 1080p，桌面仍可使用面板原生分辨率。
 - 实时监控当前链路、采集／发送／显示帧率，以及 TCP 往返延迟。TCP 往返延迟是网络读数，完整的鼠标到画面延迟还包括采集、编码、解码和上屏。
-- 在扩展模式下，水平左右晃鼠标两次可切换指针所在的屏幕，拖拽时不触发。
+- 在扩展模式下，水平左右来回晃鼠标三次可切换指针所在的屏幕（每段指针在屏幕上移动约 2–5 厘米），拖拽时不触发。
 - 可启用「在扩展屏打开应用」。此功能需要 MacBook 的辅助功能权限，并依赖应用激活事件及应用窗口允许移动。
 
 ### 从源码构建
 
 在 Apple Silicon Mac 上使用带 Intel Swift 兼容库的 Xcode 工具链，运行 `zsh scripts/package_apps.sh`。接收端的 Intel 切片已通过 Rosetta 启动检查。实际串流帧率和延迟取决于设备和网络。
 
-The documentation below describes upstream Afterscreen.
+[中文版更新日志 / Changelog](CHANGELOG.md)
+
+The documentation below describes upstream Afterscreen. For English installation instructions specific to the community edition, see the [English guide](https://github.com/260888/afterscreen-cn#english).
 
 [한국어](README.ko.md)
 
