@@ -60,6 +60,7 @@ final class CursorTracker {
     private let displayID: CGDirectDisplayID
     private let crop: CGRect?
     private let switchesScreens: Bool
+    var receiverPosition: ReceiverPosition
     private var shake = ScreenShake()
     private var shakeDisplay: CGDirectDisplayID?
     private var millimetersPerPoint: CGFloat = 0
@@ -71,10 +72,12 @@ final class CursorTracker {
     private var lastSeed: Int32?
 
     /// `crop`: display points the stream shows; nil for all
-    init(displayID: CGDirectDisplayID, crop: CGRect? = nil, switchesScreens: Bool = false) {
+    init(displayID: CGDirectDisplayID, crop: CGRect? = nil, switchesScreens: Bool = false,
+         receiverPosition: ReceiverPosition = .left) {
         self.displayID = displayID
         self.crop = crop
         self.switchesScreens = switchesScreens
+        self.receiverPosition = receiverPosition
     }
 
     /// Global points the stream shows
@@ -202,9 +205,11 @@ final class CursorTracker {
         let source = onExtension ? extended : local
         let target = onExtension ? local : extended
         guard source.width > 0, source.height > 0, target.width > 0, target.height > 0 else { return false }
-        let x = (point.x - source.minX) / source.width
         let y = (point.y - source.minY) / source.height
-        return CGWarpMouseCursorPosition(CGPoint(x: target.minX + max(0.05, min(0.95, x)) * target.width,
+        let targetIsReceiver = !onExtension
+        let enterFromRight = targetIsReceiver ? receiverPosition == .left : receiverPosition == .right
+        let x: CGFloat = enterFromRight ? 0.95 : 0.05
+        return CGWarpMouseCursorPosition(CGPoint(x: target.minX + x * target.width,
                                                 y: target.minY + max(0.05, min(0.95, y)) * target.height)) == .success
     }
 
