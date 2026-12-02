@@ -405,6 +405,7 @@ public final class AppModel: ObservableObject {
                                     ownBrightness: settings.brightnessFollows ? nil : settings.receiverBrightness,
                                     brightnessOffsets: settings.brightnessOffsets, highRefresh: settings.highRefresh, senderID: settings.deviceID, pairings: pairings)
         session.setTransmissionMode(settings.transmissionMode)
+        session.setReceiverPosition(settings.receiverPosition)
         session.onUpdate = { [weak self] s in
             guard let self = self else { return }
             self.follow(pairing: s.pairing, wrongCodes: s.wrongCodes)
@@ -528,6 +529,11 @@ public final class AppModel: ObservableObject {
     public func setTransmissionMode(_ mode: TransmissionMode) {
         settings.transmissionMode = mode
         session?.setTransmissionMode(mode)
+    }
+
+    public func setReceiverPosition(_ position: ReceiverPosition) {
+        settings.receiverPosition = position
+        session?.setReceiverPosition(position)
     }
 
     public func setDeband(_ level: Deband) {
