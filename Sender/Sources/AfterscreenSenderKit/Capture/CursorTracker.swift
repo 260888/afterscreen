@@ -60,7 +60,9 @@ final class CursorTracker {
     private let displayID: CGDirectDisplayID
     private let crop: CGRect?
     private let switchesScreens: Bool
-    var receiverPosition: ReceiverPosition
+    var receiverPosition: ReceiverPosition {
+        didSet { arrangeDisplays() }
+    }
     private var shake = ScreenShake()
     private var shakeDisplay: CGDirectDisplayID?
     private var millimetersPerPoint: CGFloat = 0
@@ -129,6 +131,7 @@ final class CursorTracker {
     }
 
     func start() {
+        arrangeDisplays()
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.setEventHandler { [weak self] in self?.poll() }
         schedule(timer)
@@ -205,12 +208,31 @@ final class CursorTracker {
         let source = onExtension ? extended : local
         let target = onExtension ? local : extended
         guard source.width > 0, source.height > 0, target.width > 0, target.height > 0 else { return false }
+        let x = (point.x - source.minX) / source.width
         let y = (point.y - source.minY) / source.height
-        let targetIsReceiver = !onExtension
-        let enterFromRight = targetIsReceiver ? receiverPosition == .left : receiverPosition == .right
-        let x: CGFloat = enterFromRight ? 0.95 : 0.05
-        return CGWarpMouseCursorPosition(CGPoint(x: target.minX + x * target.width,
+        return CGWarpMouseCursorPosition(CGPoint(x: target.minX + max(0.05, min(0.95, x)) * target.width,
                                                 y: target.minY + max(0.05, min(0.95, y)) * target.height)) == .success
+    }
+
+    /// Keeps macOS's normal edge crossing consistent with the physical placement.
+    private func arrangeDisplays() {
+        let extended = CGDisplayBounds(displayID)
+        let localDisplays = NSScreen.screens.compactMap {
+            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        }.filter { $0 != displayID }
+        guard let localID = localDisplays.first(where: { CGDisplayIsBuiltin($0) != 0 }) ?? localDisplays.first else { return }
+        let local = CGDisplayBounds(localID)
+        let wantedX = receiverPosition == .left ? local.minX - extended.width : local.maxX
+        guard abs(extended.minX - wantedX) >= 1 || abs(extended.minY - local.minY) >= 1 else { return }
+        var configuration: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&configuration) == .success, let configuration else { return }
+        guard CGConfigureDisplayOrigin(configuration, displayID, Int32(wantedX.rounded()), Int32(local.minY.rounded())) == .success else {
+            CGCancelDisplayConfiguration(configuration)
+            return
+        }
+        if CGCompleteDisplayConfiguration(configuration, .forSession) != .success {
+            CGCancelDisplayConfiguration(configuration)
+        }
     }
 
     private func pollImage() {
