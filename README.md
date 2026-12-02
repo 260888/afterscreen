@@ -11,8 +11,8 @@
 
 | 安装到 | 下载文件 | 系统要求 |
 | --- | --- | --- |
-| Apple Silicon MacBook 等发送设备 | [下载 Afterscreen-MacBook-Pro-Sender.zip](https://github.com/260888/afterscreen/releases/latest/download/Afterscreen-MacBook-Pro-Sender.zip) | macOS 14 或更新版本 |
-| 作为屏幕的 Intel iMac | [下载 Afterscreen-Catalina-iMac-Receiver.zip](https://github.com/260888/afterscreen/releases/latest/download/Afterscreen-Catalina-iMac-Receiver.zip) | macOS 10.15 Catalina 或更新版本 |
+| Apple Silicon MacBook 等发送设备 | [下载 Afterscreen-MacBook-Pro-Sender.zip](https://raw.githubusercontent.com/260888/afterscreen/downloads/Afterscreen-MacBook-Pro-Sender.zip) | macOS 14 或更新版本 |
+| 作为屏幕的 Intel iMac | [下载 Afterscreen-Catalina-iMac-Receiver.zip](https://raw.githubusercontent.com/260888/afterscreen/downloads/Afterscreen-Catalina-iMac-Receiver.zip) | macOS 10.15 Catalina 或更新版本 |
 
 1. 分别解压，把 App 拖进各自电脑的「应用程序」。
 2. 先打开 iMac 接收端，再打开 MacBook 发送端并允许录屏及本地网络访问。两端可加入同一个 Wi-Fi，也可以使用支持的有线连接。
@@ -21,32 +21,13 @@
 
 安装包使用临时签名。首次打开若被 macOS 拦下，可在系统设置中对该 App 选择「仍要打开」；Catalina 可按住 Control 点按 App，再选「打开」。更新后 macOS 可能要求重新授权录屏。
 
-## 推荐用网线直连
-
-想减少拖窗口或滚网页时的顿卡，建议优先用网线直连。MacBook Pro 接 **USB‑C 转千兆网口适配器**，用一根两头都是 RJ45 的 **Cat 5e 或 Cat 6 网线**连到 iMac 背面的网口。MacBook 的 Wi‑Fi 可以继续用来上网。
-
-![MacBook Pro 经 USB-C 千兆网口转接器和网线直连 iMac 的示意图](https://raw.githubusercontent.com/260888/afterscreen-cn/fae481026751e0907fd2a7ce6b9bdade459b50de/assets/ethernet-direct.png)
-
-### Wi‑Fi 和网线实测
-
-测试设备为 M5 Pro MacBook Pro 和 2013 年末 27 英寸 iMac。两条链路同时各测 30 次。
-
-| 网络往返延迟 | Wi‑Fi | 网线直连 |
-| --- | ---: | ---: |
-| 平均 | 24.7 ms | **1.6 ms** |
-| 最高 | 143.3 ms | **10.7 ms** |
-| 丢包 | 0 / 30 | 0 / 30 |
-
-这次网线协商在 **100 Mbps**，平均网络往返延迟仍低了约 **94%**。这些是 Ping 往返读数，屏幕上的操作延迟还包括采集、编码、解码与显示。通过 USB‑C 网口转接器连接时，软件有时会显示「USB」，画面仍可走网线。
-
-[English wired setup and test results](https://github.com/260888/afterscreen-cn#wired-ethernet-is-recommended)
-
 ### 改版功能
 
 - 两端新增简体中文，保留英语与韩语。发送端设置页和接收端菜单都显示改版署名。
 - 自动、高帧率和低延迟模式。Wi-Fi 低延迟模式在重新连接时把动态视频层限制在 1080p，桌面仍可使用面板原生分辨率。
 - 实时监控当前链路、采集／发送／显示帧率，以及 TCP 往返延迟。TCP 往返延迟是网络读数，完整的鼠标到画面延迟还包括采集、编码、解码和上屏。
 - 在扩展模式下，任意方向来回晃鼠标三次可切换指针所在的屏幕（每段指针在屏幕上移动至少 3 厘米，距离无上限），拖拽时不触发。
+- 可在「设置 → 显示器 → 接收端位置」选择 iMac 在左侧或右侧。选择「接收端在左」后，鼠标从 MacBook 左侧离开并从 iMac 右侧进入；返回时方向相反。
 - 可启用「在扩展屏打开应用」。此功能需要 MacBook 的辅助功能权限，并依赖应用激活事件及应用窗口允许移动。
 
 ### 从源码构建
