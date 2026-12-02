@@ -1,5 +1,19 @@
 # 更新日志 · Changelog
 
+## 2026-12-02
+
+### 中文
+
+- 新增「接收端位置」，可选择 iMac 位于 MacBook 左侧或右侧。
+- 晃动三次切屏后，鼠标会从符合实际摆放的边缘进入；选择「接收端在左」时，从 MacBook 左侧切出并从 iMac 右侧进入，返回方向相反。
+- 方向设置立即生效，只需更新 MacBook 发送端；iMac 接收端保持兼容。
+
+### English
+
+- Added a Receiver Position setting for placing the iMac to the left or right of the MacBook.
+- After the three-shake switch, the pointer now enters from the edge matching the physical arrangement. With Receiver on the Left, it leaves the MacBook's left side and enters the iMac from its right side; the return direction is reversed.
+- The setting applies immediately. Only the Mac sender needs updating; the existing iMac receiver remains compatible.
+
 ## 2026-11-29
 
 ### 中文
