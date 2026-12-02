@@ -184,7 +184,7 @@
 "Receiver on the left" = "接收端在左";
 "Receiver on the right" = "接收端在右";
 "Receiver position" = "接收端位置";
-"Controls which edge the pointer enters after the three-shake screen switch" = "设置晃动三次切屏后，鼠标从哪一侧进入目标屏幕";
+"Places the receiver to the left or right for normal edge crossing. The three-shake switch keeps the pointer at the same relative place" = "设置接收端位于左侧或右侧，控制正常跨边缘的方向；晃动三次切屏时，鼠标保持相同的相对位置";
 "Receiver display is unavailable" = "接收端显示器不可用";
 "Receiver power after disconnecting" = "断开后接收端电源操作";
 "Receivers" = "接收端列表";
