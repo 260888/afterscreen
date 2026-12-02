@@ -391,6 +391,15 @@ private struct SettingsPage: View {
                     .onChange(of: openAppsOnExtendedDisplay) { _, enabled in
                         if enabled { ExtendedDisplayLaunch.requestAccess() }
                     }
+                Row(label: L10n.t("Receiver position", "수신기 위치"), value: "",
+                    help: L10n.t("Controls which edge the pointer enters after the three-shake screen switch", "세 번 흔들어 화면을 전환한 뒤 포인터가 들어오는 가장자리를 정합니다")) {
+                    Picker("", selection: Binding(get: { settings.receiverPosition }, set: { model.setReceiverPosition($0) })) {
+                        ForEach(ReceiverPosition.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
+                }
             }
             Row(label: L10n.t("Size", "크기"), value: "",
                 help: fixedSize ? L10n.tf("Mirroring for %@ shows its main display at its own size", ["\(mac)"], "Mirroring for \(mac) shows its main display at its own size", "\(mac)에 맞춘 복제는 주 디스플레이를 그 크기 그대로 보여 줍니다")
