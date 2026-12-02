@@ -168,6 +168,7 @@ public final class SenderSession {
     private var extendedLaunch: ExtendedDisplayLaunch?
     private var capture: Capture?
     private var cursor: CursorTracker?
+    private var receiverPosition: ReceiverPosition = .left
     private var streamer: FrameStreamer?
     /// While streaming: no App Nap timer coalescing
     /// No idle sleep under the extended display
@@ -243,6 +244,11 @@ public final class SenderSession {
     public func setTransmissionMode(_ mode: TransmissionMode) {
         transmissionMode = mode
         streamer?.setTransmissionMode(mode)
+    }
+
+    public func setReceiverPosition(_ position: ReceiverPosition) {
+        receiverPosition = position
+        cursor?.receiverPosition = position
     }
 
     public func setDeband(_ level: Deband) {
@@ -1291,7 +1297,8 @@ public final class SenderSession {
         }
 
         let crop = mirrorSource?.region(for: config.streamPixels)
-        let cursor = CursorTracker(displayID: displayID, crop: crop, switchesScreens: purpose == .display && role == .extend)
+        let cursor = CursorTracker(displayID: displayID, crop: crop, switchesScreens: purpose == .display && role == .extend,
+                                   receiverPosition: receiverPosition)
         cursor.onPosition = { [weak self] x, y, visible in
             guard let self = self else { return }
             (self.cursorConnection ?? self.connection)?.send(Message(type: .cursorPos, payload: CursorWire.pos(x: x, y: y, visible: visible)))
