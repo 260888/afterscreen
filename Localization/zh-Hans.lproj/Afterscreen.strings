@@ -181,6 +181,10 @@
 "Quit" = "退出";
 "Quit Afterscreen Receiver" = "退出 Afterscreen 接收端";
 "Receiver" = "接收端";
+"Receiver on the left" = "接收端在左";
+"Receiver on the right" = "接收端在右";
+"Receiver position" = "接收端位置";
+"Controls which edge the pointer enters after the three-shake screen switch" = "设置晃动三次切屏后，鼠标从哪一侧进入目标屏幕";
 "Receiver display is unavailable" = "接收端显示器不可用";
 "Receiver power after disconnecting" = "断开后接收端电源操作";
 "Receivers" = "接收端列表";
