@@ -392,7 +392,7 @@ private struct SettingsPage: View {
                         if enabled { ExtendedDisplayLaunch.requestAccess() }
                     }
                 Row(label: L10n.t("Receiver position", "수신기 위치"), value: "",
-                    help: L10n.t("Controls which edge the pointer enters after the three-shake screen switch", "세 번 흔들어 화면을 전환한 뒤 포인터가 들어오는 가장자리를 정합니다")) {
+                    help: L10n.t("Places the receiver to the left or right for normal edge crossing. The three-shake switch keeps the pointer at the same relative place", "일반 가장자리 이동을 위해 수신기를 왼쪽이나 오른쪽에 배치합니다. 세 번 흔들어 전환하면 포인터의 상대 위치가 유지됩니다")) {
                     Picker("", selection: Binding(get: { settings.receiverPosition }, set: { model.setReceiverPosition($0) })) {
                         ForEach(ReceiverPosition.allCases) { Text($0.title).tag($0) }
                     }
