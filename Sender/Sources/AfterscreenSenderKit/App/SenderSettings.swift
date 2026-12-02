@@ -41,6 +41,20 @@ public enum DisplayRole: String, CaseIterable, Identifiable {
     }
 }
 
+/// Receiver's physical position beside this Mac, used by the shake gesture.
+public enum ReceiverPosition: String, CaseIterable, Identifiable {
+    case left, right
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .left: return L10n.t("Receiver on the left", "수신기가 왼쪽")
+        case .right: return L10n.t("Receiver on the right", "수신기가 오른쪽")
+        }
+    }
+}
+
 /// Receiver Mac after Disconnect, a quit or shut down
 extension ReceiverPower {
     public var title: String {
@@ -159,6 +173,7 @@ public final class SenderSettings: ObservableObject {
         static let displayRole = "displayRole"
         static let deviceID = "deviceID"
         static let mirrorFit = "mirrorFit"
+        static let receiverPosition = "receiverPosition"
         static let brightnessFollows = "brightnessFollows"
         static let receiverBrightness = "receiverBrightness"
         static let brightnessOffsets = "brightnessOffsets"
@@ -173,6 +188,9 @@ public final class SenderSettings: ObservableObject {
     }
     @Published public var mirrorFit: MirrorFit {
         didSet { defaults.set(mirrorFit.rawValue, forKey: Key.mirrorFit) }
+    }
+    @Published public var receiverPosition: ReceiverPosition {
+        didSet { defaults.set(receiverPosition.rawValue, forKey: Key.receiverPosition) }
     }
 
     @Published public var displaySize: DisplaySize {
@@ -286,6 +304,7 @@ public final class SenderSettings: ObservableObject {
             defaults.set(deviceID, forKey: Key.deviceID)
         }
         mirrorFit = defaults.enumValue(forKey: Key.mirrorFit, default: .mac)
+        receiverPosition = defaults.enumValue(forKey: Key.receiverPosition, default: .left)
         displaySize = defaults.enumValue(forKey: Key.displaySize, default: .standard)
         autoConnect = defaults.object(forKey: Key.autoConnect) as? Bool ?? true
         menuBarStats = defaults.bool(forKey: Key.menuBarStats)
